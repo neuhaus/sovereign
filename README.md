@@ -9,7 +9,7 @@ What you get
 ------------
 
 - **IMAP** with Dovecot 2.4: full-text search, mail encrypted at rest (mail_crypt), Sieve filters.
-- **SMTP** with Postfix: TLS 1.2/1.3 only, DANE (outbound, and a daily check of your own TLSA record) and MTA-STS, plus addressing, SRS for forwarded mail.
+- **SMTP** with Postfix: TLS 1.3 for mail clients, TLS 1.2/1.3 between servers, DANE (outbound, and a daily check of your own TLSA record) and MTA-STS, plus addressing, SRS for forwarded mail.
 - **Spam filtering** with Rspamd: DKIM, ARC, SPF, DMARC, Bayes learning when mail moves into or out of Junk, rejection of dangerous attachments, outbound rate limits.
 - **Webmail** with Roundcube, behind HTTP basic auth, where users also change their password and filters.
 - **Calendars and contacts** with Radicale, including shared ones.
@@ -100,7 +100,7 @@ Everything else is dropped, and nothing else listens on an external address: all
 Using it
 --------
 
-Mail clients mostly configure themselves through autoconfiguration. The login is always the full mail address.
+Mail clients mostly configure themselves through autoconfiguration. The login is always the full mail address. Clients, browsers included, need TLS 1.3, with post-quantum key exchange where they support it. Classic Outlook on Windows 10 doesn't have TLS 1.3; use Thunderbird or the webmail there.
 
 - **Webmail:** `https://mail.example.org`, first the basic auth credentials, then the mailbox login. Users change their password under Settings.
 - **Calendars and contacts:** `https://dav.example.org`, with the mail address and password. Shared collections are at `https://dav.example.org/shared/<name>/`.

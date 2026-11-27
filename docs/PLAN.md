@@ -66,7 +66,7 @@ Strip the repository of all non-mail components to reduce maintenance overhead.
 
 ## Phase 2: Core Architecture Modernization (Role by Role)
 
-Replace legacy components with modern alternatives using native Debian 13 packages, with the TLS configuration based on BSI TR-03108 (not a certified or fully mapped compliance). Each step ships together with its tests. TLS everywhere: TLS 1.2/1.3, ECDHE with AES-GCM, curves P-256/P-384 (BSI TR-02102-2), preceded by the post-quantum ML-KEM hybrids on TLS 1.3.
+Replace legacy components with modern alternatives using native Debian 13 packages, with the TLS configuration based on BSI TR-03108 (not a certified or fully mapped compliance). Each step ships together with its tests. TLS everywhere: TLS 1.3 for clients and browsers, TLS 1.2/1.3 between mail servers, ECDHE with AES-GCM, curves P-256/P-384 (BSI TR-02102-2), preceded by the post-quantum ML-KEM hybrids on TLS 1.3.
 
 Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2.5, 2.6, 2.7 (Postfix and Dovecot need the certificate from the start). Current state per phase: [STATUS.md](STATUS.md).
 
@@ -93,7 +93,7 @@ Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2
 
 - **Mail database: SQLite** (one file, no database server; Ansible and, for password changes, a small password service are the only writers). Postfix reads it through proxymap, Dovecot read-only; rollback journal (WAL would require write access for every reader).
 - Dovecot authentication with **Argon2id** password hashes. **App-Specific Passwords** start with an 8-character id (`PhOnE001-...`): Dovecot 2.4 fails a passdb lookup that returns several rows, so the app password row is selected by that prefix and its hash verified as usual.
-- Enforce **TLS 1.2/1.3**, **DANE** (outbound) and strong ECDHE ciphers in Postfix and Dovecot.
+- Enforce **TLS 1.3** for clients, **TLS 1.2/1.3** between servers, **DANE** (outbound) and strong ECDHE ciphers in Postfix and Dovecot.
 - **At-rest encryption:** Dovecot mail_crypt with a globally generated EC keypair encrypting all Maildir message files. *(Dovecot's index cache and the FTS index keep header fields and terms in plaintext; their protection relies on LUKS.)*
 - **Full-text search:** fts-flatcurve (Xapian; Debian package `dovecot-flatcurve`), autoindexing on delivery, Junk and Trash excluded, one indexer process with a memory limit.
 - **SRS:** postsrsd 2 (socketmap), on Debian 13 from `trixie-backports` (Debian 13 ships 1.x with a different interface).

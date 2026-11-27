@@ -140,12 +140,21 @@ def test_tls_offers_post_quantum_hybrids(host, ctx, port, group):
     assert "Negotiated TLS1.3 group: %s" % group in negotiated(host, ctx, port, "-groups " + group)
 
 
-# Clients without the hybrids still get P-256, on TLS 1.3 and 1.2; plain
-# X25519 (outside the hybrid) is not offered.
-@pytest.mark.parametrize("args", ["-groups X25519:prime256v1", "-groups prime256v1 -tls1_2"])
+# Clients without the hybrids still get P-256; plain X25519 (outside the
+# hybrid) is not offered.
 @pytest.mark.parametrize("port", sorted(TLS_PORTS))
-def test_tls_falls_back_to_p256(host, ctx, port, args):
-    assert "prime256v1" in negotiated(host, ctx, port, args)
+def test_tls_falls_back_to_p256(host, ctx, port):
+    assert "prime256v1" in negotiated(host, ctx, port, "-groups X25519:prime256v1")
+
+
+# TLS 1.2 only between mail servers (25); the client ports have TLS 1.3 only.
+@pytest.mark.parametrize("port", sorted(TLS_PORTS))
+def test_tls12_only_on_port_25(host, ctx, port):
+    result = negotiated(host, ctx, port, "-tls1_2")
+    if port == 25:
+        assert "prime256v1" in result
+    else:
+        assert result == "", result
 
 
 # Submission (587)
@@ -293,8 +302,10 @@ def test_managesieve_listens_only_on_loopback(host):
 @pytest.mark.parametrize(
     "port,mode", [(25, "smtp"), (465, "implicit"), (587, "smtp"), (143, "imap"), (993, "implicit")]
 )
-@pytest.mark.parametrize("version,accepted", [("TLSv1", False), ("TLSv1_1", False), ("TLSv1_2", True), ("TLSv1_3", True)])
-def test_tls_versions(client, ctx, port, mode, version, accepted):
+@pytest.mark.parametrize("version", ["TLSv1", "TLSv1_1", "TLSv1_2", "TLSv1_3"])
+def test_tls_versions(client, ctx, port, mode, version):
+    # TLS 1.2 only between servers (25); mail clients need TLS 1.3.
+    accepted = version == "TLSv1_3" or (version == "TLSv1_2" and port == 25)
     result = client("tls", ctx["mail_ip"], str(port), version, mode)
     assert result["ok"] == accepted, result
 

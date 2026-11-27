@@ -8,8 +8,11 @@ postfix_tls_cert_file: "/etc/letsencrypt/live/{{ postfix_tls_cert_name }}/fullch
 postfix_tls_key_file: "/etc/letsencrypt/live/{{ postfix_tls_cert_name }}/privkey.pem"
 
 # TLS 1.2/1.3 with ECDHE and AEAD ciphers only (BSI TR-02102-2 / TR-03108),
-# for incoming (smtpd) and outgoing (smtp) connections.
+# for mail between servers (port 25 in, all mail out): many mail servers have
+# no TLS 1.3 yet and would send or receive in plaintext instead.
 postfix_tls_protocols: ">=TLSv1.2"
+# Submission (587, 465) is for mail clients: TLS 1.3 only, like IMAP.
+postfix_submission_tls_protocols: ">=TLSv1.3"
 postfix_tls12_ciphers: ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-GCM-SHA256
 # Key exchange groups, best first: the post-quantum hybrids (ML-KEM with
 # X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-256/P-384 for
