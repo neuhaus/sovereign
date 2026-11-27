@@ -19,8 +19,8 @@ Then TLS (2026-11-27): post-quantum ML-KEM hybrid key exchange on every TLS
 port, TLS 1.3 only for browsers and mail clients (TLS 1.2 stays for SMTP
 between servers), the server's cipher order with AES-256 first, Postfix's
 TLS 1.3 suites pinned (it offered ChaCha20), and DKIM keys with 3072 bits.
-Checked by hand in a Debian 13 container; the tests for it are not yet run.
-The work since the nginx sandbox is not yet in a full run.
+Local full run, Debian 13 containers, at `fd4805c`: converge, idempotence,
+504 passed, 31 skipped. VM and Testing not yet run.
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
 
