@@ -4,7 +4,7 @@ rspamd_dkim_domains: "{{ mail_domains | default([]) }}"
 # DKIM selector; publish <selector>._domainkey.<domain> TXT (see the DNS
 # records documentation). Changing it creates new keys.
 rspamd_dkim_selector: sovereign
-# RSA key size for new keys (BSI: at least 3000 bits). Existing keys are kept.
+# RSA key size (BSI: at least 3000 bits).
 # 3072 bits: verifiers must accept up to 4096 (RFC 8301), the TXT record is
 # about 560 characters, split into several strings.
 rspamd_dkim_key_bits: 3072

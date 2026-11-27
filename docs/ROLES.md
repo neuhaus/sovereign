@@ -126,7 +126,7 @@ There is no ClamAV, because it needs 1 to 1.5 GB of RAM on a server with about 2
 
 Redis (Bayes data, rate limits) listens only on a Unix socket (`rspamd_redis_socket`, mode 0770, group `redis`, which `_rspamd` joins), no TCP port: other local users can't reach it. Its settings are in `/etc/redis/sovereign.conf`, which includes Debian's `redis.conf` and overrides parts of it; a drop-in starts Redis with that file. `redis.conf` itself is a conffile and stays Debian's (older versions of the role edited it; the role restores it).
 
-One DKIM key per domain (RSA, 3072 bits: `rspamd_dkim_key_bits`), generated once and never replaced; keys made with the earlier 2048-bit default stay until you rotate them with a new selector. RSA rather than Ed25519, which Gmail and Microsoft don't verify (RFC 8463 would need both signatures). The web interface is reachable from localhost only, and Debian's default controller password is replaced.
+One DKIM key per domain (RSA, 3072 bits: `rspamd_dkim_key_bits`), generated once and never replaced. RSA rather than Ed25519, which Gmail and Microsoft don't verify (RFC 8463 would need both signatures). The web interface is reachable from localhost only, and Debian's default controller password is replaced.
 
 ## postfix
 
