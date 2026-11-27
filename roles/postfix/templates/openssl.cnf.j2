@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+#
+# OpenSSL settings for Postfix (tls_config_file, tls_config_name = postfix).
+# Postfix has no parameter of its own for the TLS 1.3 cipher suites; without
+# this file it would also offer ChaCha20-Poly1305, which BSI TR-02102-2 does
+# not list. Applied to every TLS context in Postfix, inbound and outbound;
+# Postfix's own settings (TLS 1.2 ciphers, groups) still apply on top.
+postfix = postfix_settings
+
+[postfix_settings]
+ssl_conf = postfix_ssl
+
+[postfix_ssl]
+system_default = postfix_tls
+
+[postfix_tls]
+Ciphersuites = {{ postfix_tls13_ciphersuites }}

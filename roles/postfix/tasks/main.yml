@@ -104,6 +104,15 @@
     label: "{{ item.name }}"
   notify: Postfix configuration changed
 
+- name: Configure Postfix's OpenSSL settings
+  ansible.builtin.template:
+    src: openssl.cnf.j2
+    dest: /etc/postfix/sovereign-openssl.cnf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Postfix configuration changed
+
 - name: Configure postfix
   ansible.builtin.template:
     src: main.cf.j2

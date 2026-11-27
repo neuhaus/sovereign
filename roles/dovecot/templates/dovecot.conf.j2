@@ -20,6 +20,8 @@ ssl_server_cert_file = {{ dovecot_tls_cert_file }}
 ssl_server_key_file = {{ dovecot_tls_key_file }}
 ssl_min_protocol = TLSv1.3
 ssl_cipher_suites = {{ dovecot_tls13_ciphersuites }}
+# The server's order wins: AES-256 whenever the client has it.
+ssl_server_prefer_ciphers = server
 ssl_curve_list = {{ dovecot_tls_curves }}
 
 # --- Authentication ----------------------------------------------------------

@@ -82,7 +82,9 @@ smtp_tls_policy_maps = {{ postfix_tls_policy_maps }}
 tls_high_cipherlist = {{ postfix_tls12_ciphers }}
 tls_eecdh_auto_curves = {{ postfix_tls_curves }}
 tls_ssl_options = NO_RENEGOTIATION
-tls_preempt_cipherlist = no
+tls_preempt_cipherlist = yes
+tls_config_file = /etc/postfix/sovereign-openssl.cnf
+tls_config_name = postfix
 
 # --- Restrictions ------------------------------------------------------------------
 smtpd_helo_required = yes

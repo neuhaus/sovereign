@@ -8,7 +8,8 @@ ssl_certificate_key {{ nginx_tls_key_file }};
 ssl_protocols TLSv1.3;
 ssl_conf_command Ciphersuites {{ nginx_tls13_ciphersuites }};
 ssl_ecdh_curve {{ nginx_tls_curves }};
-ssl_prefer_server_ciphers off;
+# The server's order wins: AES-256 whenever the client has it.
+ssl_prefer_server_ciphers on;
 ssl_session_cache shared:sovereign_tls:10m;
 ssl_session_timeout 1d;
 ssl_session_tickets off;

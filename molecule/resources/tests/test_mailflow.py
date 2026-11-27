@@ -147,6 +147,29 @@ def test_tls_falls_back_to_p256(host, ctx, port):
     assert "prime256v1" in negotiated(host, ctx, port, "-groups X25519:prime256v1")
 
 
+# TLS 1.3 suites: AES-GCM only (no ChaCha20, which BSI doesn't list; Postfix
+# would offer it without sovereign-openssl.cnf), the server's order wins, and
+# AES-128 stays for clients with nothing else.
+@pytest.mark.parametrize(
+    "offered, expected",
+    [
+        ("TLS_CHACHA20_POLY1305_SHA256", None),
+        ("TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384", "TLS_AES_256_GCM_SHA384"),
+        ("TLS_AES_128_GCM_SHA256", "TLS_AES_128_GCM_SHA256"),
+    ],
+)
+@pytest.mark.parametrize("port", sorted(TLS_PORTS))
+def test_tls13_cipher_suites(host, ctx, port, offered, expected):
+    result = host.check_output(
+        "openssl s_client -connect 127.0.0.1:%s %s -ciphersuites %s -servername mail.%s </dev/null 2>/dev/null"
+        " | grep -E '^New, TLSv1.3' || true" % (port, TLS_PORTS[port], offered, ctx["domain"])
+    )
+    if expected:
+        assert result == "New, TLSv1.3, Cipher is " + expected, result
+    else:
+        assert result == "", result
+
+
 # TLS 1.2 only between mail servers (25); the client ports have TLS 1.3 only.
 @pytest.mark.parametrize("port", sorted(TLS_PORTS))
 def test_tls12_only_on_port_25(host, ctx, port):
