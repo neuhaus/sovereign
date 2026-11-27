@@ -15,6 +15,11 @@ for the users that need them, and security headers, `security.txt` and
 (`kernel` role), mail to the postmaster on a pending reboot, a failed upgrade
 or a TLSA record that no longer matches, and Debian's conffiles left as
 shipped (settings in files of our own; `--force-confold` as a safety net).
+Then TLS (2026-11-27): post-quantum ML-KEM hybrid key exchange on every TLS
+port, TLS 1.3 only for browsers and mail clients (TLS 1.2 stays for SMTP
+between servers), the server's cipher order with AES-256 first, Postfix's
+TLS 1.3 suites pinned (it offered ChaCha20), and DKIM keys with 3072 bits.
+Checked by hand in a Debian 13 container; the tests for it are not yet run.
 The work since the nginx sandbox is not yet in a full run.
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
@@ -214,6 +219,11 @@ unattended_upgrades, systemd_timers, node_exporter.
   need the disabled path to work when nothing was ever installed.
 - postsrsd milter mode (see findings).
 - Unbound: systemd-resolved is masked when present; check on real servers.
+- TLS signature algorithms: not pinned. With the ECDSA P-256 key the server
+  signs with `ecdsa_secp256r1_sha256` on TLS 1.3 anyway; a pin in Postfix
+  would also restrict outbound mail (RSA servers, RSA-signed chains) and risk
+  plaintext fallback. Next: a `testssl.sh` scan as a test to show what is
+  actually used, and pin for inbound only if it finds something.
 
 ## Testing
 
