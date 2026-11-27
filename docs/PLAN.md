@@ -66,7 +66,7 @@ Strip the repository of all non-mail components to reduce maintenance overhead.
 
 ## Phase 2: Core Architecture Modernization (Role by Role)
 
-Replace legacy components with modern alternatives using native Debian 13 packages, with the TLS configuration based on BSI TR-03108 (not a certified or fully mapped compliance). Each step ships together with its tests. TLS everywhere: TLS 1.2/1.3, ECDHE with AES-GCM, curves P-256/P-384 (BSI TR-02102-2).
+Replace legacy components with modern alternatives using native Debian 13 packages, with the TLS configuration based on BSI TR-03108 (not a certified or fully mapped compliance). Each step ships together with its tests. TLS everywhere: TLS 1.2/1.3, ECDHE with AES-GCM, curves P-256/P-384 (BSI TR-02102-2), preceded by the post-quantum ML-KEM hybrids on TLS 1.3.
 
 Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2.5, 2.6, 2.7 (Postfix and Dovecot need the certificate from the start). Current state per phase: [STATUS.md](STATUS.md).
 
@@ -117,7 +117,7 @@ Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2
 ### 2.4 Anti-Spam (Rspamd)
 
 - **Rspamd** (Debian packages as they are: 3.12 on Debian 13, 4.1 on Testing; no backport exists, one configuration works for both) handles spam filtering, DKIM, ARC, SPF and DMARC, as Postfix milter (mail is deferred while Rspamd is down).
-- **DKIM/ARC signing** with one 2048-bit key per mail domain; the TXT record to publish is stored next to the key.
+- **DKIM/ARC signing** with one RSA key per mail domain (3072 bits since 2026-11, older keys are kept); the TXT record to publish is stored next to the key.
 - **Outbound rate limiting:** ratelimit module restricts outgoing mail volume per authenticated user.
 - **Attachment policy instead of ClamAV** (ClamAV needs about 1-1.5 GB RAM): executables and scripts are rejected, also inside archives and with double extensions. ClamAV on another host can be configured optionally.
 - Dovecot **IMAPSieve** pipes mails moved to/from "Junk" into Rspamd for global Bayes learning (Redis, memory-capped).

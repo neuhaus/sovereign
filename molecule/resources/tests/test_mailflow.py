@@ -123,6 +123,31 @@ def test_postfix_uses_the_acme_certificate(host, ctx, port):
     assert served == host.check_output("openssl x509 -in %s -noout -fingerprint -sha256", ctx["cert"])
 
 
+TLS_PORTS = {443: "", 993: "", 4190: "-starttls sieve", 25: "-starttls smtp", 587: "-starttls smtp", 465: ""}
+
+
+def negotiated(host, ctx, port, args):
+    return host.check_output(
+        "openssl s_client -connect 127.0.0.1:%s %s %s -servername mail.%s </dev/null 2>/dev/null"
+        " | grep -E 'Negotiated TLS1.3 group|Peer Temp Key' || true" % (port, TLS_PORTS[port], args, ctx["domain"])
+    )
+
+
+# Post-quantum hybrid key exchange (TLS 1.3, OpenSSL 3.5) on every TLS port.
+@pytest.mark.parametrize("group", ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024"])
+@pytest.mark.parametrize("port", sorted(TLS_PORTS))
+def test_tls_offers_post_quantum_hybrids(host, ctx, port, group):
+    assert "Negotiated TLS1.3 group: %s" % group in negotiated(host, ctx, port, "-groups " + group)
+
+
+# Clients without the hybrids still get P-256, on TLS 1.3 and 1.2; plain
+# X25519 (outside the hybrid) is not offered.
+@pytest.mark.parametrize("args", ["-groups X25519:prime256v1", "-groups prime256v1 -tls1_2"])
+@pytest.mark.parametrize("port", sorted(TLS_PORTS))
+def test_tls_falls_back_to_p256(host, ctx, port, args):
+    assert "prime256v1" in negotiated(host, ctx, port, args)
+
+
 # Submission (587)
 
 
@@ -362,6 +387,11 @@ def test_dkim_key_permissions(host, ctx):
     key = host.file("/var/lib/rspamd/dkim/%s.sovereign.key" % ctx["domain"])
     assert (key.user, key.group, key.mode) == ("root", "_rspamd", 0o640)
     assert "v=DKIM1" in host.file("/var/lib/rspamd/dkim/%s.sovereign.txt" % ctx["domain"]).content_string
+
+
+def test_dkim_key_size(host, ctx):
+    key = "/var/lib/rspamd/dkim/%s.sovereign.key" % ctx["domain"]
+    assert "(3072 bit" in host.check_output("openssl pkey -in %s -noout -text | head -1", key)
 
 
 def test_inbound_mail_is_scanned(client, ctx):
