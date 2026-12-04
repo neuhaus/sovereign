@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+# Keys of the backup host (restic_trigger_keys). restrict turns off everything;
+# port-forwarding brings back -R, limited by permitlisten, and -L, which
+# authorized_keys cannot turn off separately: permitopen limits it to the
+# discard port, where nothing listens. The forced command passes what the
+# client asked for as one argument; sudo allows only the listed ones.
+{% for entry in restic_trigger_keys %}
+{%   set item = entry if entry is mapping else {'key': entry} %}
+{%   set options = ['restrict', 'port-forwarding']
+       + ([restic_trigger_listen] | flatten | map('regex_replace', '^(.*)$', 'permitlisten="\\1"') | list)
+       + ['permitopen="127.0.0.1:9"']
+       + (['from="' ~ item.from ~ '"'] if item.from | default('') else [])
+       + ['command="sudo -n /usr/local/sbin/sovereign-backup-trigger \\"${SSH_ORIGINAL_COMMAND:-run}\\""'] %}
+{{ options | join(',') }} {{ item.key }}
+{% endfor %}

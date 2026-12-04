@@ -44,6 +44,64 @@ The limits of this protection:
 - The attacker can still add bad snapshots, so deciding what to prune needs care after an incident: retention keeps recent snapshots, which could be the damaged ones. Stop pruning first, and look at `restic snapshots` to find the last good one.
 - The repository grows until something prunes it.
 
+## Started by the backup host
+
+The backup host does not need to be reachable from the internet, or from the mail server at all. It logs in to the mail server over SSH, offers its repository there through a reverse tunnel (`ssh -R`), and starts the backup itself. The mail server then has no timers for the backup and the check; the backup host decides when they run.
+
+    backup host                              mail server
+    rest-server on 127.0.0.1:8000
+    ssh -R 127.0.0.1:8000:127.0.0.1:8000 ──▶ sshd: listens on 127.0.0.1:8000
+        backup-trigger@mail... run           sovereign-backup-trigger run
+                                               └ sovereign-backup.service
+    ◀───────────────── tunnel ──────────────── restic → rest:http://127.0.0.1:8000/mail/
+
+### On the mail server
+
+    restic_trigger_keys:
+      - ssh-ed25519 AAAA... backup@backuphost
+    restic_repository: rest:http://127.0.0.1:8000/mail/
+    restic_prune_enabled: false
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `restic_trigger_keys` | `[]` (off) | public keys of the backup host. An entry is a key, or `{key: ..., from: ...}` to also limit where it logs in from (sshd's `from=` pattern list, e.g. `"192.0.2.10,2001:db8::10"`) |
+| `restic_trigger_listen` | `["127.0.0.1:8000"]` | where the keys may listen with `-R`, as `[host:]port` (sshd's `permitlisten`). List several for more tunnels |
+| `restic_trigger_check_address` | the first of `restic_trigger_listen` | `host:port` the trigger checks before it starts restic; `""` skips the check |
+| `restic_trigger_user` | `backup-trigger` | the account the keys log in as |
+| `restic_repository` | | must point at the tunnel, e.g. `rest:http://127.0.0.1:8000/mail/` |
+| `restic_prune_enabled` | `true` | `false` for an append-only repository, pruned from the backup host. With `true`, the backup host can also run `prune` |
+| `restic_backup_on_calendar`, `restic_check_on_calendar`, `restic_prune_on_calendar` | `""` with keys set | no timer. Set a schedule to keep one, e.g. the check, when the tunnel is up permanently |
+
+The keys can do nothing but this: they log in as `backup-trigger`, which has no password and no shell for the client; the forced command runs `sovereign-backup-trigger` through sudo, with `run` (the default), `check` or, with pruning on, `prune`. Anything else, and any other command, is refused. They can listen with `-R` only on `restic_trigger_listen`, and cannot use `-L`, `-D`, agent or X11 forwarding, or a terminal. The keys' file belongs to root. Removing all keys removes the account and turns the timers back on.
+
+Plain HTTP is enough over the tunnel, which SSH encrypts. Anyone on the mail server can reach the tunnel's port while it is open, so on a server with other users give rest-server a password (`--htpasswd-file`) and put it into the repository URL, `rest:http://user:password@127.0.0.1:8000/mail/`.
+
+### On the backup host
+
+An append-only rest-server on loopback (Debian: `restic-rest-server`; disable the package's own service, which listens on all addresses without `--append-only`):
+
+    rest-server --path /srv/restic --listen 127.0.0.1:8000 --append-only --no-auth
+
+Then, from cron or a systemd timer there:
+
+    ssh -o ExitOnForwardFailure=yes -R 127.0.0.1:8000:127.0.0.1:8000 backup-trigger@mail.example.org run     # daily
+    ssh -o ExitOnForwardFailure=yes -R 127.0.0.1:8000:127.0.0.1:8000 backup-trigger@mail.example.org check   # weekly
+
+and prune there afterwards (see above), with its own access to `/srv/restic`. `ExitOnForwardFailure` makes ssh stop if the tunnel cannot be set up, instead of starting a backup that has nowhere to go. The first `run` creates the repository.
+
+The command waits until the job is done and exits with 0 on success. On failure it exits non-zero and prints the job's log, so cron mails it or the journal of the timer there has it.
+
+| Message | Cause |
+|---|---|
+| `remote port forwarding failed for listen port 8000` | the address is not in `restic_trigger_listen`, or the port is in use on the mail server (an earlier session still open) |
+| `no tunnel to the repository on 127.0.0.1:8000` | ssh was started without `-R`, or with another address; without this check restic would retry for many minutes |
+| `sudo: a password is required` | a command other than `run`, `check` (and `prune` with pruning on) |
+| `cannot read the repository (restic exit code ...)` | the tunnel is there, but restic can't use the repository behind it: wrong path or password, or rest-server is not running |
+
+Other setups work the same way: another port or IPv6 loopback (`restic_trigger_listen: ["[::1]:8000"]`, `rest:http://[::1]:8000/mail/`), an SFTP repository on the backup host through the tunnel (the mail server then also needs an SSH key and known host entry for it, which these settings don't manage), or a tunnel kept open permanently, with the timers kept by setting the `*_on_calendar` values.
+
+The metrics below work as usual: `sovereign_backup_last_success_timestamp_seconds` growing old is how you notice that the backup host stopped connecting.
+
 ## Checking on backups
 
     systemctl list-timers 'sovereign-backup*'

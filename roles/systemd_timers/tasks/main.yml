@@ -31,7 +31,7 @@
     owner: root
     group: root
     mode: "0644"
-  loop: "{{ systemd_timers_all_jobs }}"
+  loop: "{{ systemd_timers_scheduled_jobs }}"
   loop_control:
     label: "{{ item.name }}"
   notify: Reload systemd
@@ -42,13 +42,29 @@
     patterns: sovereign-*.timer
   register: systemd_timers_installed
 
-- name: Determine timers that are no longer defined
+# Services of jobs without a timer carry this marker; other roles' own
+# sovereign-* units don't.
+- name: Find installed job services
+  ansible.builtin.find:
+    paths: /etc/systemd/system
+    patterns: sovereign-*.service
+    contains: "^# sovereign systemd_timers job$"
+  register: systemd_timers_installed_services
+
+- name: Determine timers and services that are no longer defined
   ansible.builtin.set_fact:
-    systemd_timers_stale: >-
+    systemd_timers_stale: "{{ systemd_timers_installed_timers | difference(systemd_timers_scheduled_names) }}"
+    systemd_timers_stale_services: >-
+      {{ (systemd_timers_installed_timers
+          + (systemd_timers_installed_services.files | map(attribute='path') | map('basename')
+             | map('regex_replace', '[.]service$', '') | list))
+         | unique | difference(systemd_timers_all_names) }}
+  vars:
+    systemd_timers_installed_timers: >-
       {{ systemd_timers_installed.files | map(attribute='path') | map('basename')
-         | map('regex_replace', '[.]timer$', '')
-         | difference(systemd_timers_all_jobs | map(attribute='name') | map('regex_replace', '^', 'sovereign-'))
-         | list }}
+         | map('regex_replace', '[.]timer$', '') | list }}
+    systemd_timers_all_names: "{{ systemd_timers_all_jobs | map(attribute='name') | map('regex_replace', '^', 'sovereign-') | list }}"
+    systemd_timers_scheduled_names: "{{ systemd_timers_scheduled_jobs | map(attribute='name') | map('regex_replace', '^', 'sovereign-') | list }}"
 
 - name: Stop and disable timers that are no longer defined
   ansible.builtin.systemd_service:
@@ -57,11 +73,18 @@
     enabled: false
   loop: "{{ systemd_timers_stale }}"
 
-- name: Remove units of timers that are no longer defined
+- name: Remove timers that are no longer defined
   ansible.builtin.file:
-    path: "/etc/systemd/system/{{ item.0 }}.{{ item.1 }}"
+    path: "/etc/systemd/system/{{ item }}.timer"
     state: absent
-  loop: "{{ systemd_timers_stale | product(['timer', 'service']) | list }}"
+  loop: "{{ systemd_timers_stale }}"
+  notify: Reload systemd
+
+- name: Remove services that are no longer defined
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service"
+    state: absent
+  loop: "{{ systemd_timers_stale_services }}"
   notify: Reload systemd
 
 - name: Apply unit changes before enabling timers
@@ -71,9 +94,12 @@
   ansible.builtin.command:
     argv: >-
       {{ ['systemd-analyze', 'verify']
-         + (systemd_timers_all_jobs | map(attribute='name')
+         + (systemd_timers_scheduled_jobs | map(attribute='name')
             | map('regex_replace', '^', '/etc/systemd/system/sovereign-')
-            | map('regex_replace', '$', '.timer') | list) }}
+            | map('regex_replace', '$', '.timer') | list)
+         + (systemd_timers_all_jobs | rejectattr('on_calendar') | map(attribute='name')
+            | map('regex_replace', '^', '/etc/systemd/system/sovereign-')
+            | map('regex_replace', '$', '.service') | list) }}
   changed_when: false
   when: systemd_timers_all_jobs | length > 0
 
@@ -82,6 +108,6 @@
     name: "sovereign-{{ item.name }}.timer"
     state: started
     enabled: true
-  loop: "{{ systemd_timers_all_jobs }}"
+  loop: "{{ systemd_timers_scheduled_jobs }}"
   loop_control:
     label: "{{ item.name }}"

@@ -1,13 +1,14 @@
 ---
 # Scheduled jobs as systemd timers (Sovereign has no cron). Each entry becomes
-# sovereign-<name>.service and sovereign-<name>.timer. Timers that are no longer
-# listed here are stopped and removed.
+# sovereign-<name>.service and sovereign-<name>.timer. Timers and services that
+# are no longer listed here are stopped and removed.
 #
 #   systemd_timers_jobs:
 #     - name: example            # [a-z0-9-]+
 #       description: Example job
 #       command: /usr/local/bin/example --flag
-#       on_calendar: daily       # systemd.time(7) calendar expression
+#       on_calendar: daily       # systemd.time(7) calendar expression; "" for
+#                                # a service without a timer, started on request
 #       user: root               # optional, default root
 #       randomized_delay: 30m    # optional, default 0
 #       persistent: true         # optional, default true: catch up missed runs
@@ -21,3 +22,6 @@ systemd_timers_all_jobs: >-
      + (postfix_timer_jobs | default([]))
      + (certbot_timer_jobs | default([]))
      + (integrity_timer_jobs | default([])) }}
+
+# Jobs with a schedule; the others get a service only.
+systemd_timers_scheduled_jobs: "{{ systemd_timers_all_jobs | selectattr('on_calendar') | list }}"

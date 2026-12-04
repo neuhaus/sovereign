@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+{% for command in ['run', 'check'] + (['prune'] if restic_prune_enabled else []) %}
+{{ restic_trigger_user }} ALL=(root) NOPASSWD: /usr/local/sbin/sovereign-backup-trigger {{ command }}
+{% endfor %}

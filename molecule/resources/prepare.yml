@@ -64,7 +64,12 @@
         content: |
           [Unit]
           Description=Append-only restic server for the tests
+          # It listens on the instance's address, which may come later at boot.
+          Wants=network-online.target
+          After=network-online.target
           [Service]
+          Restart=on-failure
+          RestartSec=2
           StateDirectory=sovtest-rest
           ExecStart=/usr/bin/restic-rest-server --path /var/lib/sovtest-rest --listen {{ sovtest_ips.dns }}:8000 --append-only --no-auth
           [Install]

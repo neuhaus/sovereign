@@ -1,0 +1,46 @@
+#!/bin/bash
+# {{ ansible_managed }}
+#
+# Run through sudo by the backup host's key ({{ restic_trigger_user }}), while
+# its reverse tunnel to the repository is open:
+#
+#   ssh -o ExitOnForwardFailure=yes -R <listen>:<repository> {{ restic_trigger_user }}@<this server> run|check
+#
+# with <listen> one of: {{ [restic_trigger_listen] | flatten | join(', ') }}
+#
+# Starts the job as its timer would, and prints its log if it fails.
+set -euo pipefail
+
+case "${1:-run}" in
+run) job=sovereign-backup ;;
+check) job=sovereign-backup-check ;;
+{% if restic_prune_enabled %}
+prune) job=sovereign-backup-prune ;;
+{% endif %}
+*)
+    echo "usage: run|check{{ '|prune' if restic_prune_enabled else '' }}" >&2
+    exit 2
+    ;;
+esac
+
+{% if restic_trigger_check_address %}
+{%   set address = (restic_trigger_check_address | string) if ':' in (restic_trigger_check_address | string) else '127.0.0.1:' ~ restic_trigger_check_address %}
+# restic retries a repository it cannot reach for many minutes: without the
+# tunnel, fail at once instead.
+if ! timeout 5 bash -c ': </dev/tcp/{{ address | regex_replace('^\\[(.*)\\]:', '\\1:') | regex_replace(':([0-9]+)$', '/\\1') }}' 2>/dev/null; then
+    echo "no tunnel to the repository on {{ address }}: connect with ssh -o ExitOnForwardFailure=yes -R {{ address }}:..." >&2
+    exit 1
+fi
+
+{% endif %}
+# Only now is the repository reachable: create it on the first run.
+/usr/local/sbin/sovereign-backup init
+
+since=$(date '+%Y-%m-%d %H:%M:%S')
+rc=0
+systemctl start "$job.service" || rc=$?
+if [ "$rc" -ne 0 ]; then
+    journalctl --no-pager --output cat --unit "$job.service" --since "$since" >&2
+    exit "$rc"
+fi
+echo "$job: done"

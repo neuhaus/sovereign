@@ -27,10 +27,37 @@ restic_keep_daily: 7
 restic_keep_weekly: 4
 restic_keep_monthly: 6
 
-restic_backup_on_calendar: "*-*-* 03:00:00"
-restic_prune_on_calendar: "Sun *-*-* 05:00:00"
+# --- Backups started by the backup host -----------------------------------------
+# The backup host logs in over SSH, offers its repository through a reverse
+# tunnel (ssh -R) and starts the backup itself; the server then has no timers
+# for backup and check. See docs/BACKUP.md, "Started by the backup host".
+#
+# Keys allowed to do that, as a string, or with the addresses the key may log
+# in from (sshd's from= pattern list):
+#
+#   restic_trigger_keys:
+#     - ssh-ed25519 AAAA... backup@backuphost
+#     - key: ssh-ed25519 AAAA... backup@other
+#       from: "192.0.2.10,2001:db8::10"
+#
+# Each key can only open the tunnels below and run the trigger script with
+# one of: run (backup), check, prune (only with restic_prune_enabled).
+restic_trigger_keys: []
+# Where these keys may listen with ssh -R, as [host:]port (sshd's permitlisten).
+# The repository must point there, e.g. rest:http://127.0.0.1:8000/mail/.
+restic_trigger_listen:
+  - "127.0.0.1:8000"
+# host:port the trigger script connects to before it starts restic, which
+# would otherwise retry an unreachable repository for many minutes. "" skips it.
+restic_trigger_check_address: "{{ [restic_trigger_listen] | flatten | first }}"
+# The account the keys log in as.
+restic_trigger_user: backup-trigger
+# "" for no timer, the default with restic_trigger_keys. With a permanent
+# tunnel, a schedule still works, e.g. for the weekly check.
+restic_backup_on_calendar: "{{ '' if restic_trigger_keys else '*-*-* 03:00:00' }}"
+restic_prune_on_calendar: "{{ '' if restic_trigger_keys else 'Sun *-*-* 05:00:00' }}"
 # Weekly structure check of the repository (works on append-only targets too).
-restic_check_on_calendar: "Sat *-*-* 05:00:00"
+restic_check_on_calendar: "{{ '' if restic_trigger_keys else 'Sat *-*-* 05:00:00' }}"
 
 # SQLite databases are copied consistently into this directory, which is backed
 # up, because the live files may change while restic reads them.

@@ -184,6 +184,8 @@ The repository is only created when restic reports there is none (exit code 10),
 
 By default root on the server can delete the backups, since pruning needs that right. `restic_prune_enabled: false` with an append-only target prevents it, but needs a second machine, so it is not the default.
 
+**Started by the backup host** (`restic_trigger_keys`): the backup host logs in as `backup-trigger`, offers its repository through a reverse tunnel and starts the backup or the check; there are no timers for them then. The keys' `authorized_keys` options do the limiting (`restrict`, one `permitlisten` address, a forced command that runs one script through sudo), not a `Match` block: Debian's `sshd_config` has its own settings after the `Include`, and a `Match` in an included file would capture them. `authorized_keys` cannot turn off `-L` without `-R`, so `permitopen` limits it to the discard port, where nothing listens. The script checks for the tunnel first, as restic retries an unreachable repository for many minutes, and only then creates the repository if needed.
+
 A disaster recovery restores first and then runs the playbook. In the other order, the playbook generates new keys.
 
 ## unattended_upgrades
@@ -200,7 +202,7 @@ Security updates, on Debian 13 also for packages from backports, as postsrsd is 
 
 ## systemd_timers
 
-Replaces cron. Jobs come from the inventory (`systemd_timers_jobs`) and from other roles (restic's), and timers no longer listed are removed, which cron files would not do.
+Replaces cron. Jobs come from the inventory (`systemd_timers_jobs`) and from other roles (restic's), and timers no longer listed are removed, which cron files would not do. A job with an empty `on_calendar` gets its service but no timer, for jobs started on request.
 
 ## node_exporter
 

@@ -8,6 +8,19 @@
     quiet: true
   no_log: true
 
+- name: Assert valid trigger keys
+  ansible.builtin.assert:
+    that:
+      - restic_trigger_entry.key | default('') is match('^(ssh|ecdsa|sk)-[^ ]+ [A-Za-z0-9+/=]+')
+      - restic_trigger_entry.keys() | difference(['key', 'from']) | length == 0
+    fail_msg: >-
+      Entries in restic_trigger_keys are public keys ("ssh-ed25519 AAAA... comment"),
+      or a mapping with key and optionally from: {{ item }}
+    quiet: true
+  loop: "{{ restic_trigger_keys }}"
+  vars:
+    restic_trigger_entry: "{{ item if item is mapping else {'key': item} }}"
+
 - name: Install restic
   ansible.builtin.apt:
     name:
@@ -57,8 +70,107 @@
     group: root
     mode: "0755"
 
+# With restic_trigger_keys the repository is only reachable while the backup
+# host is connected; the trigger script creates it then.
 - name: Initialise the repository
   ansible.builtin.command:
     argv: [/usr/local/sbin/sovereign-backup, init]
   register: restic_init
   changed_when: "'initialised' in restic_init.stdout"
+  when: restic_trigger_keys | length == 0
+
+- name: Set up the backup host's key
+  when: restic_trigger_keys | length > 0
+  block:
+    - name: Install sudo
+      ansible.builtin.apt:
+        name: sudo
+        state: present
+
+    - name: Create the user for the backup host
+      ansible.builtin.user:
+        name: "{{ restic_trigger_user }}"
+        system: true
+        # A shell runs the forced command; "*" is no password, but unlike
+        # "!" not a locked account, which sshd may refuse.
+        shell: /bin/sh
+        password: "*"
+        home: /var/lib/{{ restic_trigger_user }}
+        create_home: false
+
+    # Owned by root, so that the user cannot change its own keys.
+    - name: Create the directories for its keys
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - /var/lib/{{ restic_trigger_user }}
+        - /var/lib/{{ restic_trigger_user }}/.ssh
+
+    - name: Install its keys
+      ansible.builtin.template:
+        src: trigger-authorized_keys.j2
+        dest: /var/lib/{{ restic_trigger_user }}/.ssh/authorized_keys
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Install the trigger script
+      ansible.builtin.template:
+        src: sovereign-backup-trigger.j2
+        dest: /usr/local/sbin/sovereign-backup-trigger
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Allow it to run only the trigger script
+      ansible.builtin.template:
+        src: trigger-sudoers.j2
+        dest: /etc/sudoers.d/sovereign-backup-trigger
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s
+
+- name: Remove the backup host's key
+  when: restic_trigger_keys | length == 0
+  block:
+    - name: Remove the trigger files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/sudoers.d/sovereign-backup-trigger
+        - /usr/local/sbin/sovereign-backup-trigger
+        - /var/lib/{{ restic_trigger_user }}
+
+    # Before the user, which userdel refuses while it is logged in.
+    - name: End its sessions
+      ansible.builtin.command:
+        # Exit code 1: nothing to end (no such user, or no sessions). Waits
+        # until they are gone, as userdel would otherwise still see them.
+        argv:
+          - sh
+          - -c
+          - |
+            id -u "$1" >/dev/null 2>&1 || exit 1
+            pkill -u "$1" || exit 1
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+                pgrep -u "$1" >/dev/null || exit 0
+                sleep 1
+            done
+            pkill -KILL -u "$1"
+            sleep 1
+          - sh
+          - "{{ restic_trigger_user }}"
+      register: restic_trigger_pkill
+      changed_when: restic_trigger_pkill.rc == 0
+      failed_when: restic_trigger_pkill.rc > 1
+
+    - name: Remove the user for the backup host
+      ansible.builtin.user:
+        name: "{{ restic_trigger_user }}"
+        state: absent
