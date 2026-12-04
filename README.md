@@ -3,7 +3,7 @@ Sovereign
 
 Sovereign is a set of [Ansible](https://www.ansible.com/) playbooks that turn a small Debian server into a secure, low-maintenance mail server of your own, with webmail, calendars and contacts: SSH in every few weeks, and otherwise forget about it.
 
-> **Status:** rebuilt for Debian 13 "Trixie" and Debian Testing on the `trixie-wip` branch. All of it is tested in containers on both releases, but it has not run on a real server yet. Try it on one you can afford to lose. Progress: [docs/STATUS.md](docs/STATUS.md).
+> **Status:** rebuilt for Debian 13 "Trixie" and Debian Testing on the `trixie-wip` branch. All of it is tested in containers on both releases; so far it has run on one test server. Try it on one you can afford to lose. Progress: [docs/STATUS.md](docs/STATUS.md).
 
 What you get
 ------------
@@ -63,13 +63,16 @@ For the mail domain `example.org` and mail host `mail.example.org`:
 | `example.org` | MX | `10 mail.example.org` | before the first run |
 | the server's addresses | PTR | `mail.example.org`, in your provider's panel | before sending mail |
 | `example.org` | TXT | `v=spf1 mx -all` | before sending mail |
+| `mail.example.org` | TXT | `v=spf1 a -all`, for the name the server greets with | before sending mail |
 | `_dmarc.example.org` | TXT | `v=DMARC1; p=reject; rua=mailto:postmaster@example.org` | before sending mail |
-| `sovereign._domainkey.example.org` | TXT | contents of `/var/lib/rspamd/dkim/example.org.sovereign.txt` | after the first run |
+| `sovereign._domainkey.example.org` | TXT | contents of `/var/lib/rspamd/dkim/example.org.sovereign.txt`, see below | after the first run |
 | `_mta-sts.example.org` | TXT | `v=STSv1; id=<id>`, id from `/var/lib/sovereign/mta-sts-id` | after the first run |
 | `_smtp._tls.example.org` | TXT | `v=TLSRPTv1; rua=mailto:postmaster@example.org` | any time |
 | `_25._tcp.mail.example.org` | TLSA | `3 1 1 <hash>`, see below; needs a DNSSEC-signed zone | after the first run |
 
 One server can host several mail domains. Each additional one needs its own MX, SPF, DMARC, DKIM, `_mta-sts`, `mta-sts`, `autoconfig` and `autodiscover` records, and those names in `certbot_domains`. See [Multiple domains](docs/ADMINISTRATION.md#multiple-domains), also for what the domains share.
+
+The DKIM key (3072 bits) makes an answer of about 600 bytes, more than fits into a plain DNS answer over UDP. Your DNS servers must answer it over TCP or with EDNS0, which common DNS software does. tinydns alone does neither: run axfrdns next to it on TCP port 53. Check with `dig +tcp TXT sovereign._domainkey.example.org @<your name server>`; without it, receivers see the signature as invalid.
 
 The TLSA hash covers the certificate's public key, which stays the same across renewals:
 
