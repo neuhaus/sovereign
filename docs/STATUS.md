@@ -19,8 +19,12 @@ Then TLS (2026-11-27): post-quantum ML-KEM hybrid key exchange on every TLS
 port, TLS 1.3 only for browsers and mail clients (TLS 1.2 stays for SMTP
 between servers), the server's cipher order with AES-256 first, Postfix's
 TLS 1.3 suites pinned (it offered ChaCha20), and DKIM keys with 3072 bits.
-Local full run, Debian 13 containers, at `fd4805c`: converge, idempotence,
-504 passed, 31 skipped. VM and Testing not yet run.
+Then backups started by the backup host through a reverse SSH tunnel
+(`restic_trigger_keys`, docs/BACKUP.md), with `systemd_timers` jobs without a
+timer. Local full run, Debian 13 containers, with that change: converge,
+idempotence, 517 passed, 31 skipped. VM and Testing not yet run. A first real
+deploy (Debian 13 LXC, rauha.ping.de, 2026-12-04) went through without
+failures, with a Let's Encrypt certificate; mail in and out works.
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
 
@@ -208,8 +212,8 @@ unattended_upgrades, systemd_timers, node_exporter.
   CI doesn't catch this, as it runs containers only. A VM run
   of the older code, before `openssh` and `timesyncd`, passed earlier the same day;
   why is not known.
-- Nothing has run on a real server yet, only in containers and VMs. To check there: LUKS
-  remote unlock, the migration guide, certificates from Let's Encrypt.
+- Real server so far: one Debian 13 LXC (no LUKS, no reboot test). Still to check
+  there: LUKS remote unlock, the migration guide.
 - Shared mail folders: not scheduled, see "Later" in [PLAN.md](PLAN.md).
 - Make roundcube, radicale and restic optional (`*_enabled`, decided, deferred).
   A `when:` on the role is not enough: its public defaults still reach other
