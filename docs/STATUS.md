@@ -89,7 +89,7 @@ upstream issue #550).
 | 2.7 Backups | done | Restic: daily backup, weekly prune, restore tested through Dovecot, success metric, optional append-only target |
 | 3 GitOps admin | done | `maildb` mirrors the inventory, keeps passwords changed by users, a new hash resets; several mail domains |
 | 4 Extended tests | done | DANE, disaster recovery onto an empty instance, weekly run against Testing |
-| 5 Documentation | done | README, `docs/ADMINISTRATION.md`, `docs/INSTALL.md`, `docs/BACKUP.md`, `docs/MIGRATION.md`, `docs/ROLES.md` |
+| 5 Documentation | done | README, `docs/ADMINISTRATION.md`, `docs/DISK-ENCRYPTION.md`, `docs/BACKUP.md`, `docs/MIGRATION.md`, `docs/ROLES.md` |
 | 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Open: step 4 (pilot on Debian 13), step 5 (optional roles) |
 | 6 Split setup | open | VPS gateway + home server over WireGuard; first check what the OpenVZ VPS allows (DNAT) |
 

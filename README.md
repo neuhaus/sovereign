@@ -23,7 +23,7 @@ It fits on a server with about 2 GB of RAM. It deliberately has no admin web int
 Installation
 ------------
 
-**You need** a server running Debian 13 or Testing, preferably with an encrypted disk ([docs/INSTALL.md](docs/INSTALL.md)), a domain, a provider that lets you set the reverse DNS and does not block port 25, a place for backups, and a computer with Ansible.
+**You need** a server running Debian 13 or Testing, preferably with an encrypted disk ([docs/DISK-ENCRYPTION.md](docs/DISK-ENCRYPTION.md)), a domain, a provider that lets you set the reverse DNS and does not block port 25, a place for backups, and a computer with Ansible.
 
 **1. Prepare the server.** Create a user for Ansible with your SSH key:
 
@@ -119,7 +119,7 @@ Mail clients mostly configure themselves through autoconfiguration. The login is
 More documentation
 ------------------
 
-- [docs/INSTALL.md](docs/INSTALL.md): disk encryption and remote unlock
+- [docs/DISK-ENCRYPTION.md](docs/DISK-ENCRYPTION.md): disk encryption and remote unlock
 - [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md): users, passwords, aliases, shared calendars, operations
 - [docs/BACKUP.md](docs/BACKUP.md): backups and disaster recovery
 - [docs/MIGRATION.md](docs/MIGRATION.md): moving from a legacy Sovereign server
