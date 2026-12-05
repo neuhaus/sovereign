@@ -44,8 +44,9 @@ def test_openssh_version(host):
     assert host.run("dpkg --compare-versions %s ge 1:10.6p2", version).rc == 0, version
 
 
-def test_ecdsa_host_key_is_p384(host):
-    assert host.check_output("ssh-keygen -l -f /etc/ssh/ssh_host_ecdsa_key.pub").startswith("384 ")
+@pytest.mark.parametrize("key, bits", [("ecdsa", 384), ("rsa", 4096)])
+def test_host_key_size(host, key, bits):
+    assert host.check_output("ssh-keygen -l -f /etc/ssh/ssh_host_%s_key.pub", key).startswith("%d " % bits)
 
 
 def test_server_offers_no_256_bit_host_keys(dns, mail_ip):

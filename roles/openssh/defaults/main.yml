@@ -12,5 +12,9 @@ openssh_required_rsa_size: 3072
 # default P-256 key is replaced.
 openssh_ecdsa_host_key_bits: 384
 
+# Size of the RSA host key; Debian's 3072-bit key is replaced. At least
+# openssh_required_rsa_size.
+openssh_rsa_host_key_bits: 4096
+
 # The role stops if the installed openssh-server is older (Debian epoch 1:).
 openssh_min_version: "1:10.6p2"

@@ -15,7 +15,7 @@ RequiredRSASize {{ openssh_required_rsa_size }}
 # hybrids mlkem768x25519 and sntrup761x25519, whose post-quantum half carries
 # the strength. The hybrid mlkem768nistp256-sha256 is off by default anyway.
 KexAlgorithms -curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256
-# Host keys: the ECDSA key (P-384 or P-521), RSA and the hybrid
+# Host keys: the ECDSA key (P-384 or P-521), RSA (4096 bits) and the hybrid
 # ssh-mldsa44-ed25519. Debian's Ed25519 host key stays on disk, not offered.
 HostKeyAlgorithms -ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256,ecdsa-sha2-nistp256-cert-v01@openssh.com
 # Users' keys on 256-bit curves (Ed25519, P-256, every FIDO key) are still accepted.

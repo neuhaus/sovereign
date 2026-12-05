@@ -6,6 +6,16 @@
     fail_msg: "openssh_ecdsa_host_key_bits must be 384 or 521, not {{ openssh_ecdsa_host_key_bits }}."
     quiet: true
 
+# sshd would not load an RSA host key below RequiredRSASize.
+- name: Assert a supported RSA host key size
+  ansible.builtin.assert:
+    that:
+      - openssh_rsa_host_key_bits | int >= openssh_required_rsa_size | int
+    fail_msg: >-
+      openssh_rsa_host_key_bits ({{ openssh_rsa_host_key_bits }}) must be at least
+      openssh_required_rsa_size ({{ openssh_required_rsa_size }}).
+    quiet: true
+
 # Without this check, turning off password logins could lock you out for good.
 - name: Look up the login user
   ansible.builtin.getent:
@@ -93,28 +103,33 @@
       least {{ openssh_min_version }} is needed (trixie-backports or Testing).
     quiet: true
 
-# Debian creates a P-256 ECDSA host key; replace it with a larger curve. The
-# RSA host key stays as Debian made it (3072 bits); the Ed25519 one is not
-# offered (sovereign.conf.j2).
-- name: Read the ECDSA host key size
+# Debian creates a P-256 ECDSA host key and a 3072-bit RSA host key; replace
+# them with the configured sizes. The Ed25519 host key is not offered
+# (sovereign.conf.j2), the ssh-mldsa44-ed25519 one stays as Debian made it.
+- name: Read the host key sizes
   ansible.builtin.command:
-    argv: [ssh-keygen, -l, -f, /etc/ssh/ssh_host_ecdsa_key.pub]
-  register: openssh_ecdsa_host_key
+    argv: [ssh-keygen, -l, -f, "/etc/ssh/ssh_host_{{ item.type }}_key.pub"]
+  loop:
+    - {type: ecdsa, bits: "{{ openssh_ecdsa_host_key_bits }}"}
+    - {type: rsa, bits: "{{ openssh_rsa_host_key_bits }}"}
+  loop_control:
+    label: "{{ item.type }}"
+  register: openssh_host_key_sizes
   changed_when: false
   failed_when: false
   check_mode: false
 
-- name: Replace the ECDSA host key
+- name: Replace host keys of another size
   ansible.builtin.shell:
     cmd: >-
-      rm -f /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ecdsa_key.pub &&
-      ssh-keygen -q -t ecdsa -b {{ openssh_ecdsa_host_key_bits | int }} -N '' -C '' -f /etc/ssh/ssh_host_ecdsa_key
-  when: >-
-    openssh_ecdsa_host_key.rc != 0
-    or (openssh_ecdsa_host_key.stdout.split(' ')[0] | int) != (openssh_ecdsa_host_key_bits | int)
+      rm -f /etc/ssh/ssh_host_{{ item.item.type }}_key /etc/ssh/ssh_host_{{ item.item.type }}_key.pub &&
+      ssh-keygen -q -t {{ item.item.type }} -b {{ item.item.bits | int }} -N '' -C '' -f /etc/ssh/ssh_host_{{ item.item.type }}_key
+  loop: "{{ openssh_host_key_sizes.results }}"
+  loop_control:
+    label: "{{ item.item.type }}"
+  when: item.rc != 0 or (item.stdout.split(' ')[0] | int) != (item.item.bits | int)
   changed_when: true
   notify: OpenSSH configuration changed
-
 # The first value of a setting wins, and sshd_config includes this directory at
 # its top, so this also beats files such as cloud-init's 50-cloud-init.conf.
 - name: Turn off password logins
