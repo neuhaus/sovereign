@@ -7,6 +7,12 @@ certbot_domains: []
 # Contact address for the ACME account (expiry and policy notices).
 certbot_email: ""
 
+# Curve of the certificate's ECDSA key, in certbot's spelling. Applies to a new
+# key only: an existing key is kept (the DANE TLSA record pins it) until it is
+# rotated, see docs/ADMINISTRATION.md. 256-bit curves are no longer strong
+# enough; secp521r1 is the other choice, but not every client supports it.
+certbot_elliptic_curve: secp384r1
+
 # ACME directory. Molecule points this at Pebble.
 certbot_server: https://acme-v02.api.letsencrypt.org/directory
 

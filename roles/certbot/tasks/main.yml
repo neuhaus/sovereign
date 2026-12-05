@@ -7,6 +7,13 @@
     fail_msg: Set certbot_domains and certbot_email.
     quiet: true
 
+- name: Assert a supported certificate key curve
+  ansible.builtin.assert:
+    that:
+      - certbot_elliptic_curve in ['secp384r1', 'secp521r1']
+    fail_msg: "certbot_elliptic_curve must be secp384r1 or secp521r1, not {{ certbot_elliptic_curve }}."
+    quiet: true
+
 - name: Install certbot
   ansible.builtin.apt:
     name: certbot
@@ -58,9 +65,38 @@
   changed_when: false
   failed_when: false
 
+# In certbot's spelling (secp256r1, not OpenSSL's prime256v1).
+- name: Read the curve of the current certificate key
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import sys
+        from cryptography.hazmat.primitives.serialization import load_pem_private_key
+        with open(sys.argv[1], "rb") as f:
+            print(load_pem_private_key(f.read(), None).curve.name)
+      - "/etc/letsencrypt/live/{{ certbot_domains[0] }}/privkey.pem"
+  register: certbot_current_curve
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Rotating the key would break DANE until the new TLSA record is published,
+# so the role only points it out.
+- name: Point out a certificate key on another curve
+  ansible.builtin.debug:
+    msg: >-
+      The certificate key is on {{ certbot_current_curve.stdout }}, not {{ certbot_elliptic_curve }}.
+      It stays until you rotate it: docs/ADMINISTRATION.md, "Rotating the certificate key".
+  when:
+    - certbot_current_curve.rc == 0
+    - certbot_current_curve.stdout != certbot_elliptic_curve
+
 # Issue on first run and whenever the list of names changes. The key is kept
 # across renewals (--reuse-key) so the DANE TLSA record (3 1 1) stays valid;
-# rotating it is a deliberate step (see the documentation).
+# rotating it is a deliberate step (see the documentation). certbot refuses
+# --reuse-key with another curve, so an existing key's curve is passed on.
 - name: Request the certificate
   ansible.builtin.command:
     argv: >-
@@ -69,7 +105,8 @@
           '--server', certbot_server,
           '--webroot', '--webroot-path', certbot_webroot,
           '--cert-name', certbot_domains[0],
-          '--reuse-key', '--key-type', 'ecdsa', '--elliptic-curve', 'secp256r1']
+          '--reuse-key', '--key-type', 'ecdsa', '--elliptic-curve',
+          certbot_current_curve.stdout if certbot_current_curve.rc == 0 else certbot_elliptic_curve]
          + (certbot_domains | map('regex_replace', '^', '--domain=') | list) }}
   when: >-
     certbot_current_san.rc != 0

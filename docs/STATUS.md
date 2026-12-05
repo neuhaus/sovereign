@@ -37,7 +37,10 @@ key exchange, a P-384 ECDSA host key, a 4096-bit RSA host key, the Ed25519
 host key not offered. Users' keys on 256-bit curves are still accepted; the
 README asks for P-384/P-521 keys. Checked by hand in a Debian 13 container
 (backports install, `sshd -t`, offered host keys, refused 256-bit key
-exchange); the Molecule run is CI's, on `b9e6bc5`.
+exchange); the Molecule run is CI's, on `b9e6bc5`. The TLS certificate key
+is P-384 too (`certbot_elliptic_curve`) for new keys; an existing P-256 key
+stays until rotated (docs/ADMINISTRATION.md), since that changes the TLSA
+record. Still to rotate: rauha.ping.de.
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
 
@@ -244,8 +247,8 @@ unattended_upgrades, systemd_timers, node_exporter.
   need the disabled path to work when nothing was ever installed.
 - postsrsd milter mode (see findings).
 - Unbound: systemd-resolved is masked when present; check on real servers.
-- TLS signature algorithms: not pinned. With the ECDSA P-256 key the server
-  signs with `ecdsa_secp256r1_sha256` on TLS 1.3 anyway; a pin in Postfix
+- TLS signature algorithms: not pinned. With the ECDSA P-384 key the server
+  signs with `ecdsa_secp384r1_sha384` on TLS 1.3 anyway; a pin in Postfix
   would also restrict outbound mail (RSA servers, RSA-signed chains) and risk
   plaintext fallback. Next: a `testssl.sh` scan as a test to show what is
   actually used, and pin for inbound only if it finds something.

@@ -45,6 +45,12 @@ def test_renewal_keeps_key(host, domains):
     conf = host.file("/etc/letsencrypt/renewal/%s.conf" % domains[0])
     assert conf.exists
     assert "reuse_key = True" in conf.content_string
+    assert "elliptic_curve = secp384r1" in conf.content_string
+
+
+def test_certificate_key_is_p384(host, live):
+    text = host.check_output("openssl x509 -in %s/cert.pem -noout -text", live)
+    assert "ASN1 OID: secp384r1" in text, text
 
 
 def test_renewal_timer_enabled(host):

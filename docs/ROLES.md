@@ -80,7 +80,7 @@ A catch for sites with basic auth: `return` runs before the access phase, so `re
 
 ## certbot
 
-`--reuse-key` keeps the private key across renewals, because the DANE TLSA record (`3 1 1`) pins it. Rotating the key is therefore a deliberate step. A changed list of names reissues the certificate with the same key.
+The key is ECDSA on P-384 (`certbot_elliptic_curve`, or `secp521r1`); 256-bit curves are no longer considered strong enough. `--reuse-key` keeps the private key across renewals, because the DANE TLSA record (`3 1 1`) pins it. Rotating the key is therefore a deliberate step, also for a key from before the switch to P-384: the role keeps an existing key on another curve and only points it out (certbot would refuse `--reuse-key` with another curve anyway). A changed list of names reissues the certificate with the same key.
 
 The deploy hook reloads the services that use the certificate. It fails if a reload fails, so certbot reports it, and only then writes `/run/sovereign/certbot-deployed`: a new certificate on disk and services actually using it are different things.
 
