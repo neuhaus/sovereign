@@ -19,10 +19,17 @@ postfix_tls12_ciphers: ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-AES128-GCM-SHA2
 # the client has it; AES-128 stays for clients with nothing else.
 postfix_tls13_ciphersuites: TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256
 # Key exchange groups, best first: the post-quantum hybrids (ML-KEM with
-# X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-256/P-384 for
-# clients without them. X25519 appears only inside X25519MLKEM768, the one
+# X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-384 for clients
+# without them; 384-bit curves before 256-bit ones. Each group is a tuple of
+# its own ("/"), so the server's order wins even when the client sent its key
+# share for another group (it then costs a round trip); with ":" OpenSSL takes
+# the client's key share. X25519 appears only inside X25519MLKEM768, the one
 # hybrid browsers and mail clients actually offer (see docs/BSI-TR-03108.md).
-postfix_tls_curves: X25519MLKEM768 SecP256r1MLKEM768 SecP384r1MLKEM1024 prime256v1 secp384r1
+# Between servers (port 25 in, all mail out), plain P-256 stays last: a server
+# without anything better would otherwise send or receive in plaintext.
+postfix_tls_curves: SecP384r1MLKEM1024/X25519MLKEM768/SecP256r1MLKEM768/secp384r1/prime256v1
+# Submission (587, 465) is for mail clients: no plain P-256, like IMAP.
+postfix_submission_tls_curves: SecP384r1MLKEM1024/X25519MLKEM768/SecP256r1MLKEM768/secp384r1
 
 postfix_message_size_limit: 52428800  # 50 MiB
 

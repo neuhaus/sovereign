@@ -66,7 +66,7 @@ Strip the repository of all non-mail components to reduce maintenance overhead.
 
 ## Phase 2: Core Architecture Modernization (Role by Role)
 
-Replace legacy components with modern alternatives using native Debian 13 packages, with the TLS configuration based on BSI TR-03108 (not a certified or fully mapped compliance). Each step ships together with its tests. TLS everywhere: TLS 1.3 for clients and browsers, TLS 1.2/1.3 between mail servers, ECDHE with AES-GCM, curves P-256/P-384 (BSI TR-02102-2), preceded by the post-quantum ML-KEM hybrids on TLS 1.3.
+Replace legacy components with modern alternatives using native Debian 13 packages, with the TLS configuration based on BSI TR-03108 (not a certified or fully mapped compliance). Each step ships together with its tests. TLS everywhere: TLS 1.3 for clients and browsers, TLS 1.2/1.3 between mail servers, ECDHE with AES-GCM, curve P-384 (BSI TR-02102-2; P-256 only between mail servers, last), preceded by the post-quantum ML-KEM hybrids on TLS 1.3, 384-bit ones first.
 
 Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2.5, 2.6, 2.7 (Postfix and Dovecot need the certificate from the start). Current state per phase: [STATUS.md](STATUS.md).
 

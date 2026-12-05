@@ -140,11 +140,23 @@ def test_tls_offers_post_quantum_hybrids(host, ctx, port, group):
     assert "Negotiated TLS1.3 group: %s" % group in negotiated(host, ctx, port, "-groups " + group)
 
 
-# Clients without the hybrids still get P-256; plain X25519 (outside the
-# hybrid) is not offered.
+# 384-bit groups win even when the client prefers (and sends its key share
+# for) a 256-bit one.
+@pytest.mark.parametrize(
+    "offered, expected",
+    [("X25519MLKEM768:SecP384r1MLKEM1024", "SecP384r1MLKEM1024"), ("prime256v1:secp384r1", "secp384r1")],
+)
 @pytest.mark.parametrize("port", sorted(TLS_PORTS))
-def test_tls_falls_back_to_p256(host, ctx, port):
-    assert "prime256v1" in negotiated(host, ctx, port, "-groups X25519:prime256v1")
+def test_tls_prefers_384_bit_groups(host, ctx, port, offered, expected):
+    assert expected in negotiated(host, ctx, port, "-groups " + offered)
+
+
+# Plain P-256 only between mail servers (25), for servers with nothing better;
+# plain X25519 (outside the hybrid) is not offered anywhere.
+@pytest.mark.parametrize("port", sorted(TLS_PORTS))
+def test_tls_p256_only_on_port_25(host, ctx, port):
+    result = negotiated(host, ctx, port, "-groups X25519:prime256v1")
+    assert ("prime256v1" in result) == (port == 25), result
 
 
 # TLS 1.3 suites: AES-GCM only (no ChaCha20, which BSI doesn't list; Postfix
@@ -175,7 +187,7 @@ def test_tls13_cipher_suites(host, ctx, port, offered, expected):
 def test_tls12_only_on_port_25(host, ctx, port):
     result = negotiated(host, ctx, port, "-tls1_2")
     if port == 25:
-        assert "prime256v1" in result
+        assert "secp384r1" in result
     else:
         assert result == "", result
 
@@ -361,6 +373,11 @@ def test_vmail_permissions(host):
     assert host.file("/var/vmail").mode == 0o700
     key = host.file("/etc/dovecot/mail-crypt/ecprivkey.pem")
     assert (key.user, key.group, key.mode) == ("root", "vmail", 0o640)
+
+
+def test_mail_crypt_key_is_p384(host):
+    text = host.check_output("openssl pkey -in /etc/dovecot/mail-crypt/ecprivkey.pem -noout -text")
+    assert "ASN1 OID: secp384r1" in text
 
 
 # Monitoring and intrusion prevention

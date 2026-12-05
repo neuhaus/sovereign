@@ -46,13 +46,13 @@
     group: "{{ dovecot_vmail_user }}"
     mode: "0750"
 
-# Generated once; never replaced, since mail encrypted with it would become
-# unreadable. Back up ecprivkey.pem together with the Restic password.
+# Generated once, on P-384; never replaced, since mail encrypted with it would
+# become unreadable. Back up ecprivkey.pem together with the Restic password.
 - name: Generate the mail_crypt private key
   ansible.builtin.shell:
     cmd: >-
       set -o pipefail;
-      openssl ecparam -name prime256v1 -genkey | openssl pkey -out ecprivkey.pem.new
+      openssl ecparam -name secp384r1 -genkey | openssl pkey -out ecprivkey.pem.new
       && mv ecprivkey.pem.new ecprivkey.pem
     chdir: "{{ dovecot_mail_crypt_dir }}"
     creates: "{{ dovecot_mail_crypt_dir }}/ecprivkey.pem"

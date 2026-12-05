@@ -12,10 +12,14 @@ dovecot_tls_key_file: "/etc/letsencrypt/live/{{ dovecot_tls_cert_name }}/privkey
 # TR-02102-2 as referenced by TR-03108.
 dovecot_tls13_ciphersuites: TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256
 # Key exchange groups, best first: the post-quantum hybrids (ML-KEM with
-# X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-256/P-384 for
-# clients without them. X25519 appears only inside X25519MLKEM768, the one
+# X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-384 for clients
+# without them; 384-bit curves before 256-bit ones. Each group is a tuple of
+# its own ("/"), so the server's order wins even when the client sent its key
+# share for another group (it then costs a round trip); with ":" OpenSSL takes
+# the client's key share. X25519 appears only inside X25519MLKEM768, the one
 # hybrid browsers and mail clients actually offer (see docs/BSI-TR-03108.md).
-dovecot_tls_curves: X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:prime256v1:secp384r1
+# No plain P-256.
+dovecot_tls_curves: SecP384r1MLKEM1024/X25519MLKEM768/SecP256r1MLKEM768/secp384r1
 
 # Mail storage: /var/vmail/<domain>/<user>/Maildir, owned by this user.
 dovecot_vmail_user: vmail
@@ -37,7 +41,7 @@ dovecot_kick_file: "{{ maildb_revoked_file | default('/var/lib/sovereign/revoked
 dovecot_auth_socket: auth-external
 dovecot_auth_group: dovecot-auth
 
-# At-rest encryption (mail_crypt) with one global EC key pair. BACK UP the
+# At-rest encryption (mail_crypt) with one global EC key pair (P-384). BACK UP the
 # private key: without it the mail cannot be read.
 dovecot_mail_crypt_dir: /etc/dovecot/mail-crypt
 

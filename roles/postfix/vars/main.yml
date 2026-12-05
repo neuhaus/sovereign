@@ -8,6 +8,7 @@ postfix_submission_options:
   smtpd_tls_auth_only: "yes"
   smtpd_tls_protocols: "{{ postfix_submission_tls_protocols }}"
   smtpd_tls_mandatory_protocols: "{{ postfix_submission_tls_protocols }}"
+  tls_eecdh_auto_curves: "{{ postfix_submission_tls_curves }}"
   smtpd_client_restrictions: permit_sasl_authenticated,reject
   smtpd_sender_restrictions: reject_sender_login_mismatch,reject_non_fqdn_sender
   smtpd_relay_restrictions: permit_sasl_authenticated,reject

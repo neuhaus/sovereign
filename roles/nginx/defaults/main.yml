@@ -10,10 +10,14 @@ nginx_tls_cert_file: "/etc/letsencrypt/live/{{ nginx_tls_cert_name }}/fullchain.
 nginx_tls_key_file: "/etc/letsencrypt/live/{{ nginx_tls_cert_name }}/privkey.pem"
 nginx_tls13_ciphersuites: TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256
 # Key exchange groups, best first: the post-quantum hybrids (ML-KEM with
-# X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-256/P-384 for
-# clients without them. X25519 appears only inside X25519MLKEM768, the one
+# X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-384 for clients
+# without them; 384-bit curves before 256-bit ones. Each group is a tuple of
+# its own ("/"), so the server's order wins even when the client sent its key
+# share for another group (it then costs a round trip); with ":" OpenSSL takes
+# the client's key share. X25519 appears only inside X25519MLKEM768, the one
 # hybrid browsers and mail clients actually offer (see docs/BSI-TR-03108.md).
-nginx_tls_curves: X25519MLKEM768:SecP256r1MLKEM768:SecP384r1MLKEM1024:prime256v1:secp384r1
+# No plain P-256.
+nginx_tls_curves: SecP384r1MLKEM1024/X25519MLKEM768/SecP256r1MLKEM768/secp384r1
 
 # Logs of Sovereign's sites, in a directory of their own with their own
 # rotation: Debian's /etc/logrotate.d/nginx is a conffile, and editing it

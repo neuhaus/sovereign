@@ -40,7 +40,10 @@ README asks for P-384/P-521 keys. Checked by hand in a Debian 13 container
 exchange); the Molecule run is CI's, on `b9e6bc5`. The TLS certificate key
 is P-384 too (`certbot_elliptic_curve`) for new keys; an existing P-256 key
 stays until rotated (docs/ADMINISTRATION.md), since that changes the TLSA
-record. Still to rotate: rauha.ping.de.
+record. Still to rotate: rauha.ping.de. TLS key exchange prefers 384-bit
+groups everywhere (OpenSSL group tuples, so the server's order beats the
+client's key share); plain P-256 is left only for SMTP between servers. The
+mail_crypt key is P-384 (no production installs with the old key).
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
 
