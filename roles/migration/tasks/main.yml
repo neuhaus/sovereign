@@ -1,0 +1,16 @@
+---
+- name: Create the directory for migration settings
+  ansible.builtin.file:
+    path: "{{ migration_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install sovereign-migrate
+  ansible.builtin.template:
+    src: sovereign-migrate.j2
+    dest: /usr/local/sbin/sovereign-migrate
+    owner: root
+    group: root
+    mode: "0755"

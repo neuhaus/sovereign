@@ -25,6 +25,11 @@ timer. Local full run, Debian 13 containers, with that change: converge,
 idempotence, 517 passed, 31 skipped. VM and Testing not yet run. A first real
 deploy (Debian 13 LXC, rauha.ping.de, 2026-12-04) went through without
 failures, with a Let's Encrypt certificate; mail in and out works.
+Then `sovereign-migrate` (role `migration`, docs/MIGRATION.md) for copying
+mailboxes from an old IMAP server, with an optional timer: a mirror phase
+until the switch, then one-way syncs that keep the mail on the new server.
+`test_migration.py` passes against the existing Debian 13 instances (11
+tests); a full run with it is still due.
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
 

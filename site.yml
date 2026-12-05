@@ -26,6 +26,8 @@
     - role: dovecot
     - role: radicale
     - role: roundcube
+    # Copies mailboxes from an old server (docs/MIGRATION.md); idle otherwise.
+    - role: migration
     # Tagged so a test scenario can leave it out (no restic package in Testing).
     - role: restic
       tags: [restic]

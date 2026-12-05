@@ -22,7 +22,7 @@ Removing or disabling a mailbox ends its login and its mail delivery, and the pl
 
 ## Passwords
 
-Users change their main password in the webmail, under Settings. Ansible does not touch that password afterwards.
+Users change their main password in the webmail, under Settings. Ansible does not touch that password afterwards. A new password needs at least 12 characters (`roundcube_password_minimum_length`). The password service on the server checks this too, not only the webmail form. Hashes you put into the inventory are not checked.
 
 **To reset a password,** put a new hash for the mailbox into the inventory and run the playbook. It replaces the password once, also one the user chose, and disconnects the user's open sessions. Then:
 

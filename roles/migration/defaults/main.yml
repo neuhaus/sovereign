@@ -1,0 +1,21 @@
+---
+# Copying mailboxes from an old IMAP server: sovereign-migrate (docs/MIGRATION.md).
+#
+# How often the copies are brought up to date while users try the new server,
+# as a systemd.time(7) calendar expression, e.g. "*:0/15" (every 15 minutes).
+# "": no timer; run "sovereign-migrate sync --all" by hand. Set it back to ""
+# when the move is done.
+migration_sync_on_calendar: ""
+
+# Connection settings, old passwords and sync state, readable by root only.
+# Not in the backups, and not watched by the integrity check.
+migration_dir: /var/lib/sovereign/migration
+
+# Picked up by the systemd_timers role. The service is always there, for
+# "systemctl start sovereign-migration-sync"; the timer only with a schedule.
+migration_timer_jobs:
+  - name: migration-sync
+    description: Bring copied mailboxes up to date with the old server
+    command: /usr/local/sbin/sovereign-migrate sync --all
+    on_calendar: "{{ migration_sync_on_calendar }}"
+    persistent: false

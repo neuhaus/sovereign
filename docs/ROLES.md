@@ -176,6 +176,12 @@ PHP-FPM runs in a systemd sandbox as well: read-only system; under `/var` it see
 
 A wrong password in the webmail can delay other users' webmail logins, because they all reach Dovecot from loopback. This is accepted, since only holders of the basic auth credentials get that far.
 
+## migration
+
+Installs `sovereign-migrate`, which copies mailboxes from an old IMAP server with Dovecot's dsync and the imapc driver ([MIGRATION.md](MIGRATION.md)), and the `sovereign-migration-sync` service; the timer exists only while `migration_sync_on_calendar` is set. Mail goes through Dovecot, so mail_crypt encrypts it; copying Maildir files would leave it in plaintext.
+
+Two phases per mailbox, because no single dsync mode does both jobs over imapc. Until the switch, every run is a complete `doveadm backup`: a `sync` with state doesn't bring deletions, moves or flags from an imapc source. But `backup` deletes, and in some cases silently skips, mail that exists only on the new server. So the script notes every folder's next UID after a mirror run and ends the mirror as soon as one went up. From then on it runs `sync` with the state saved at the last mirror run, which keeps mail from both sides even where both got the same UID. DNS plays no part: during an MX change both servers receive mail. The old passwords sit in a root-only directory outside the backups, in files of their own, which the generated Dovecot settings read with `<file`.
+
 ## restic
 
 Required by default, so that no server runs without backups by accident. SQLite databases are copied with `.backup` first, because the live files may change while restic reads them. Each copy is checked with `PRAGMA quick_check` before it replaces the previous one; a damaged one is dropped, so the last good copy stays in the backups, the run fails and the postmaster gets a mail. The certificate's key is included because DANE depends on it. The search index is left out: Dovecot rebuilds it, and it holds terms in plaintext.

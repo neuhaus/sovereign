@@ -1,6 +1,6 @@
 # Moving from a legacy Sovereign server
 
-There is no upgrade path: the new server is a fresh installation, and accounts move over by hand. The mail copy below is covered by a test, the rest of this guide is not. Try it with one mailbox first, and keep the old server until you have compared the results.
+There is no upgrade path: the new server is a fresh installation, and accounts move over by hand. The mail copy below is covered by a test, the rest of this guide is not. It works the same from other IMAP servers. Try it with one mailbox first, and keep the old server until you have compared the results.
 
 ## Accounts
 
@@ -8,59 +8,73 @@ Define domains, mailboxes and aliases in `inventory/group_vars/mailservers.yml`.
 
 ## Mail
 
-Copy mail through Dovecot, over IMAP from the old server, so that mail_crypt encrypts it as it arrives. **Do not copy Maildir files directly,** since they would stay unencrypted.
+Mail is copied through Dovecot, over IMAP from the old server, so that mail_crypt encrypts it as it arrives. **Do not copy Maildir files directly,** since they would stay unencrypted. Any IMAP server works as the old server. `sovereign-migrate` on the new server does it, as root, per mailbox:
 
-Per user, on the new server (this needs the user's password on the old server, or a master user there). Put the connection settings in a file only root can read, so the password doesn't end up in your shell history or in the process list:
+    sovereign-migrate add alice@example.org --host old.example.org
+    sovereign-migrate first alice@example.org
+    sovereign-migrate sync --all
 
-    install -m 0600 /dev/null /root/migration.conf
-    editor /root/migration.conf
+**`add`** stores where the mail comes from and asks for the password on the old server, then tries to log in. The mailbox must exist on the new server already (in the inventory). Options:
 
-```
-dovecot_config_version = 2.4.1
-dovecot_storage_version = 2.4.1
-!include /etc/dovecot/dovecot.conf
+| Option | Default | Meaning |
+|---|---|---|
+| `--user USER` | the address | the login name on the old server |
+| `--master-user USER` | | log in as USER with the master user's password, if the old server has one; then you need no user passwords |
+| `--port PORT`, `--ssl imaps\|starttls\|no` | `993`, `imaps` | how to connect |
+| `--insecure` | | accept an invalid certificate (self-signed, expired); only on a network path you trust |
+| `--password-file FILE` | | read the password from FILE instead of asking; it is also read from standard input when that is not a terminal |
 
-imapc_host = old.example.org
-imapc_port = 993
-imapc_ssl = imaps
-imapc_user = alice@example.org
-imapc_password = the-password-on-the-old-server
-```
+Run `add` again to change the settings or the password; the sync state stays.
 
-Dovecot 2.4 requires `dovecot_config_version` as the first setting of every configuration file it reads, so the file starts with the same two version lines as `/etc/dovecot/dovecot.conf`; copy them from there (`head /etc/dovecot/dovecot.conf`).
+**`first`** makes the new mailbox an exact copy of the old one: folders, subscriptions, flags, and the old message numbering. It is refused once done. If the new mailbox has mail already, it is refused too, as the copy would delete that mail; `--overwrite` allows it. Sieve filters set up on the new server stay.
 
-`imapc:` at the end of the commands below selects the old server as the other side. Don't add `-o mail_driver=imapc` (as older guides do): it applies to the local mailbox too, which would then also point at the old server.
+**`sync`** brings the copies up to date, in two phases per mailbox:
 
-**First copy,** before the user works on the new server:
+| Phase | Until | What `sync` does |
+|---|---|---|
+| mirror | the switch | The new mailbox follows the old one exactly: new mail, deletions, moves, flags. Anything users change on the new server is undone by the next run. |
+| switched | `remove` | Only new mail comes from the old server. What happens on the new server stays: mail that arrives there, and messages users move, delete or flag. Deletions on the old server no longer reach the new one. |
 
-    install -m 0700 -d /root/migration-state
-    doveadm -c /root/migration.conf backup -R -s '' -u alice@example.org imapc: \
-        > /root/migration-state/alice@example.org
+**The switch** happens per mailbox, in one of two ways:
 
-`backup` makes the new mailbox an exact copy of the old one and **deletes anything that is only on the new side.** Use it for the first copy only. `-s ''` prints the sync state, which the file keeps for the next run.
+- `sovereign-migrate switch ADDRESS...` (or `--all`), usually when the MX record goes to the new server.
+- By itself, at the next `sync`, once mail has arrived on the new server or has been saved there (a folder's message count went up since the last mirror run). That happens once the MX record points to the new server, but also before: when someone already using the new server writes to the mailbox, or when users try the new server and send mail (their sent copy lands in Sent). A mirror run would delete that mail, so the mailbox switches instead and `sync` says so.
 
-**Every later run,** including the final one after the switch, when new mail may already have arrived on the new server:
+Sovereign doesn't look at DNS for this. During the switch both servers receive mail for a while (other servers keep the old MX until its TTL runs out), and the switched phase takes in the old server's mail for as long as needed.
 
-    state=$(cat /root/migration-state/alice@example.org)
-    doveadm -c /root/migration.conf sync -1 -R -s "$state" -u alice@example.org imapc: \
-        > /root/migration-state/alice@example.org.new &&
-        mv /root/migration-state/alice@example.org.new /root/migration-state/alice@example.org
+Mail delivered to the new server **during** a mirror run can be lost; the next run notices it and switches. Keep mail away from mailboxes still in the mirror phase: switch them before the MX record goes over, and switch the mailboxes of a domain together. `sync --all` covers every mailbox set up, and skips those without a first copy.
 
-`sync -1 -R` copies changes from the old server and keeps what is new on the new server. **Don't leave out the state.** `backup` copies the old mailbox's UID numbering, so after the switch a message arriving on each side gets the same UID. Without the state, dsync can't tell that both are new: it keeps the new server's message and silently skips the old server's, and still reports success. With the state it renumbers the new server's message and copies both. (Tested; see below.)
+Nothing ever goes back to the old server: it stays as it is.
 
-For the next user, change `imapc_user` and `imapc_password`. With a master user on the old server, set `imapc_user = %{user}`, `imapc_master_user` and `imapc_password` (the master password) once for everyone. Remove the file at the end:
+**Regularly, while users try the new server:** set a schedule in the inventory and run the playbook:
 
-    rm -r /root/migration.conf /root/migration-state
+    migration_sync_on_calendar: "*:0/15"    # every 15 minutes
 
-If the old server's certificate is not valid (self-signed, expired), add `ssl_client_require_valid_cert = no` to the file; only do that on a network path you trust.
+The timer runs `sovereign-migrate sync --all`; errors are in `journalctl -u sovereign-migration-sync`. While a mailbox is in the mirror phase, its user can look at the new server, but should keep filing and deleting on the old one. Set the schedule back to `""` once the move is done. A run that is still going when the next is due makes the next one do nothing; for very large mailboxes, choose a longer interval.
 
-A test runs these commands (`molecule/resources/tests/test_migration.py`): first copy, then new mail on both sides, then the final sync. It checks content, flags, folders and subscriptions, and that mail that arrived on the new side is kept, also when both sides received a message after the first copy.
+**Checking:**
 
-## Verifying
+    sovereign-migrate status                     # per mailbox: old server, phase, last result
+    sovereign-migrate compare alice@example.org  # messages per folder, old and new; differences marked
 
-Compare the message count per folder on both servers:
+In the mirror phase, the counts match right after a sync. Once switched, they drift apart as users work on the new server. Some servers name folders differently (`INBOX.Sent`); those show up as two rows.
 
-    doveadm mailbox status -u alice@example.org messages '*'
+**At the end:**
+
+    sovereign-migrate remove --all
+
+forgets the settings, the old passwords and the sync state. The copied mail stays. The settings and passwords are in `/var/lib/sovereign/migration/`, readable by root only, and are neither backed up nor watched by the integrity check.
+
+A test runs all of this (`molecule/resources/tests/test_migration.py`): wrong password, first copy with content, flags and folders, the refusals, a mirror run through the timer's service (new mail, flag, move, a flag changed on the new side), the switch on mail arriving on both sides, then deletions on either side, switching by hand, compare, the timer, and removing.
+
+### What the commands do
+
+Dovecot's imapc driver is the other side, with the settings from `add`. `first` and mirror runs use `doveadm backup -R`, followed by `doveadm sync -1 -R` without state, which saves a state; switched runs use `doveadm sync -1 -R -s STATE`. Some things are easy to get wrong when doing this by hand (seen with Dovecot 2.4):
+
+- `backup` can't replace an INBOX that exists already, and Dovecot creates one at the first login or delivery. `first` therefore starts the new mail directory afresh (the mail_crypt keys are global, nothing is lost).
+- `backup` leaves an empty state, and `sync` with a state taken over imapc doesn't bring deletions, moves or flags. That is why the mirror phase runs a complete `backup` each time.
+- `backup` when mail exists only on the new server: if it has the same UID as new mail on the old server, `backup` keeps the new server's and silently skips the old server's; otherwise it empties the folder and fails.
+- `sync` without a state, after the old and new mailbox both got new mail: messages with the same UID count as one, and the old server's is silently skipped, while `sync` reports success. With the state saved at the last mirror run, `sync` gives the new server's message a new UID and keeps both.
 
 ## Filters
 
@@ -73,7 +87,7 @@ Export them from the old ownCloud or Nextcloud as `.ics` and `.vcf`, and import 
 ## Cutover
 
 1. Lower the DNS TTLs a day or more ahead.
-2. Run `sync -1 -R` for everyone, while the old server no longer accepts mail or just after.
+2. Run `sovereign-migrate sync --all`, then `sovereign-migrate switch --all`.
 3. Switch the MX, A/AAAA, autodiscover and autoconfig records to the new server, and set the PTR record.
 4. Publish the new DKIM and TLSA records (see the README).
-5. Run `sync -1 -R` once more after the old TTLs have passed (never `backup`: it would delete mail that has arrived on the new server), then raise the TTLs again.
+5. Run `sovereign-migrate sync --all` again after the old TTLs have passed, then raise the TTLs again. With a schedule set, the timer does this. Once users have confirmed their mail is complete and the old server receives no more mail, turn the timer off (`migration_sync_on_calendar: ""`) and run `remove --all`.

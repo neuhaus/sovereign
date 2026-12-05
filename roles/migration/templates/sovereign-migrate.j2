@@ -1,0 +1,397 @@
+#!/bin/bash
+# {{ ansible_managed }}
+#
+# Copies mailboxes from an old IMAP server into this one, through Dovecot, so
+# that mail_crypt encrypts the mail as it arrives (docs/MIGRATION.md).
+set -euo pipefail
+
+DIR={{ migration_dir | quote }}
+VMAIL={{ dovecot_vmail_dir | default('/var/vmail') | quote }}
+# Raw below: bash array lengths look like Jinja comments to Ansible.
+{% raw %}
+LOCK=$DIR/.lock
+DOVECOT_CONF=/etc/dovecot/dovecot.conf
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: sovereign-migrate COMMAND ...
+
+  add ADDRESS --host HOST [--user USER] [--master-user USER] [--port PORT]
+              [--ssl imaps|starttls|no] [--insecure] [--password-file FILE]
+        Set up (or change) where ADDRESS's mail comes from. Asks for the
+        password on the old server (of USER, or of the master user), or reads
+        it from FILE or standard input, and tries to log in.
+  first ADDRESS [--overwrite]
+        First copy: the new mailbox becomes an exact copy of the old one.
+        Refused once done, and while the new mailbox has mail (--overwrite
+        deletes that mail). Sieve filters set up here stay.
+  sync ADDRESS... | sync --all
+        Bring the copies up to date. Until the switch, the copy follows the
+        old server exactly (mirror). After it, only new mail comes from the
+        old server, and what happens here stays. Mailboxes without a first
+        copy are skipped.
+  switch ADDRESS... | switch --all
+        End the mirror: from now on keep the mail here. Happens by itself
+        once mail arrives here.
+  status [ADDRESS...]
+        Settings, phase and last result per mailbox.
+  compare ADDRESS
+        Messages per folder, on the old server and here.
+  remove ADDRESS... | remove --all
+        Forget the settings, password and state. The copied mail stays.
+USAGE
+    exit 2
+}
+
+die() {
+    echo "sovereign-migrate: $*" >&2
+    exit 1
+}
+
+valid_address() {
+    [[ $1 =~ ^[^/[:space:]@]+@[^/[:space:]@]+$ ]] || die "not a mail address: $1"
+}
+
+conf() { echo "$DIR/$1.conf"; }
+state() { echo "$DIR/$1.state"; }
+result() { echo "$DIR/$1.result"; }
+# The next UID of every folder here after the last mirror run.
+uids() { echo "$DIR/$1.uids"; }
+# Present once the mirror has ended for the mailbox.
+switched() { echo "$DIR/$1.switched"; }
+
+configured() {
+    local file
+    for file in "$DIR"/*.conf; do
+        [ -e "$file" ] || continue
+        file=${file##*/}
+        echo "${file%.conf}"
+    done
+}
+
+# The old server's side: Dovecot's imapc driver instead of the local mailbox.
+# remote ADDRESS list | remote ADDRESS status FIELD MASK
+remote() {
+    local address=$1 command=$2
+    shift 2
+    doveadm -c "$(conf "$address")" -o mail_driver=imapc -o mail_path= \
+        mailbox "$command" -u "$address" "$@"
+}
+
+record() {
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$2" > "$(result "$1").new"
+    mv "$(result "$1").new" "$(result "$1")"
+}
+
+# Writes FILE atomically from standard input.
+put() {
+    cat > "$1.new"
+    mv "$1.new" "$1"
+}
+
+local_uids() {
+    doveadm mailbox status -u "$1" uidnext '*' | sed -n 's/^\(.*\) uidnext=\([0-9]*\)$/\1\t\2/p' | sort
+}
+
+# Folders here whose next UID went up since the last mirror run: mail arrived
+# or was saved here. Folders Dovecot creates empty (uidnext 1) don't count.
+changed_here() {
+    local_uids "$1" | awk -F'\t' -v before="$(uids "$1")" 'FILENAME == before { seen[$1] = $2; next }
+        $2 + 0 > (($1 in seen) ? seen[$1] + 0 : 1) { print $1 }' "$(uids "$1")" -
+}
+
+local_messages() {
+    doveadm mailbox status -u "$1" messages '*' | awk -F'messages=' '{ n += $2 } END { print n + 0 }'
+}
+
+cmd_add() {
+    local address=${1:-}
+    [ -n "$address" ] || usage
+    shift
+    valid_address "$address"
+    local host="" user="$address" master="" port=993 ssl=imaps insecure=no password_file=""
+    while [ $# -gt 0 ]; do
+        case $1 in
+        --host) host=${2:?}; shift 2 ;;
+        --user) user=${2:?}; shift 2 ;;
+        --master-user) master=${2:?}; shift 2 ;;
+        --port) port=${2:?}; shift 2 ;;
+        --ssl) ssl=${2:?}; shift 2 ;;
+        --insecure) insecure=yes; shift ;;
+        --password-file) password_file=${2:?}; shift 2 ;;
+        *) usage ;;
+        esac
+    done
+    [ -n "$host" ] || die "--host is required"
+    [[ $host =~ ^[A-Za-z0-9.:-]+$ ]] || die "not a host name: $host"
+    [[ $port =~ ^[0-9]+$ ]] || die "not a port: $port"
+    [[ $user =~ ^[^[:space:]\"\\]+$ ]] || die "not a user name: $user"
+    [[ $master =~ ^[^[:space:]\"\\]*$ ]] || die "not a user name: $master"
+    case $ssl in imaps | starttls | no) ;; *) die "--ssl is imaps, starttls or no" ;; esac
+    doveadm user "$address" >/dev/null 2>&1 || die "$address is no mailbox here; add it to the inventory first"
+
+    local password
+    if [ -n "$password_file" ]; then
+        password=$(cat "$password_file")
+    elif [ -t 0 ]; then
+        read -rsp "Password on $host${master:+ (of $master)}: " password
+        echo >&2
+    else
+        IFS= read -r password || true
+    fi
+    [ -n "$password" ] || die "no password"
+
+    # The password goes into a file of its own, which the settings read
+    # ("<file"): no quoting rules apply to it there.
+    printf '%s' "$password" > "$DIR/$address.password.new"
+    mv "$DIR/$address.password.new" "$DIR/$address.password"
+    {
+        # Dovecot 2.4 requires the version settings first in every file.
+        grep -m2 '^dovecot_[a-z]*_version' "$DOVECOT_CONF"
+        echo "!include $DOVECOT_CONF"
+        echo "imapc_host = $host"
+        echo "imapc_port = $port"
+        echo "imapc_ssl = $ssl"
+        echo "imapc_user = $user"
+        [ -z "$master" ] || echo "imapc_master_user = $master"
+        echo "imapc_password = <$DIR/$address.password"
+        [ "$insecure" = no ] || echo "ssl_client_require_valid_cert = no"
+    } > "$(conf "$address").new"
+    mv "$(conf "$address").new" "$(conf "$address")"
+
+    local folders errors
+    errors=$(mktemp)
+    if ! folders=$(remote "$address" list 2>"$errors"); then
+        grep -v ': Info: ' "$errors" >&2 || true
+        rm -f "$errors"
+        die "saved, but the login on $host failed; run add again with the right settings"
+    fi
+    rm -f "$errors"
+    echo "$address: logged in on $host, $(grep -c . <<<"$folders") folders"
+    [ -e "$(state "$address")" ] || echo "next: sovereign-migrate first $address"
+}
+
+cmd_first() {
+    local address=${1:-} overwrite=no
+    [ -n "$address" ] || usage
+    [ "${2:-}" != --overwrite ] || overwrite=yes
+    valid_address "$address"
+    [ -e "$(conf "$address")" ] || die "$address is not set up; run add first"
+    # backup makes this side an exact copy: once the user works here, it would
+    # delete their new mail. Later runs use sync.
+    [ ! -e "$(state "$address")" ] || die "$address was copied already; use sync"
+    local messages maildir
+    messages=$(local_messages "$address")
+    if [ "$messages" -gt 0 ] && [ "$overwrite" = no ]; then
+        die "$address already has $messages messages here, which the first copy would delete; add --overwrite if that is intended"
+    fi
+    exec 9>"$LOCK"
+    flock 9
+    # backup can't replace an INBOX that exists already, and Dovecot creates
+    # one at the first login or delivery. So the mail directory starts afresh;
+    # the keys of mail_crypt are global, and the home (Sieve filters) stays.
+    maildir=$(doveadm user -f mail_path "$address")
+    case $maildir in
+    "$VMAIL"/?*/?*/Maildir) ;;
+    *) die "unexpected mail directory for $address: $maildir" ;;
+    esac
+    doveadm kick "$address" >/dev/null 2>&1 || true
+    rm -rf "$maildir"
+    if ! mirror "$address"; then
+        record "$address" "first copy failed"
+        die "$address: first copy failed (if mail arrived here meanwhile, run first again with --overwrite)"
+    fi
+    record "$address" "first copy done"
+    echo "$address: first copy done, $(local_messages "$address") messages"
+}
+
+against_old() {
+    local address=$1
+    shift
+    doveadm -c "$(conf "$address")" "$@" -u "$address" imapc:
+}
+
+# The new mailbox becomes an exact copy of the old one: new mail, deletions,
+# moves, flags. What exists only here is lost, so this runs only as long as
+# nothing arrives here (changed_here).
+mirror() {
+    local address=$1 new
+    against_old "$address" backup -R -s '' >/dev/null || return 1
+    # backup leaves no usable state, but a sync between two identical sides
+    # does. merge needs it: mail that arrives on each side gets the same UID,
+    # and without the state dsync silently keeps only one of them.
+    new=$(against_old "$address" sync -1 -R -s '') || return 1
+    printf '%s\n' "$new" | tail -n1 | put "$(state "$address")"
+    local_uids "$address" | put "$(uids "$address")"
+}
+
+# One way, with the state: new mail from the old server arrives; what was
+# changed here (new mail, moved, deleted, flagged) stays.
+merge() {
+    local address=$1 new
+    new=$(against_old "$address" sync -1 -R -s "$(cat "$(state "$address")")") || return 1
+    printf '%s\n' "$new" | tail -n1 | put "$(state "$address")"
+}
+
+mark_switched() {
+    date '+%Y-%m-%d %H:%M:%S' | put "$(switched "$1")"
+}
+
+sync_one() {
+    local address=$1 changed
+    if [ ! -e "$(switched "$address")" ]; then
+        changed=$(changed_here "$address")
+        if [ -z "$changed" ]; then
+            if mirror "$address"; then
+                record "$address" "mirrored"
+                echo "$address: mirrored"
+                return 0
+            fi
+            # Mail delivered here during the run makes backup fail.
+            changed=$(changed_here "$address")
+            if [ -z "$changed" ]; then
+                record "$address" "mirror failed"
+                echo "$address: mirror failed" >&2
+                return 1
+            fi
+        fi
+        mark_switched "$address"
+        echo "$address: new mail here ($(paste -sd, <<<"$changed")), switched: mail here is kept from now on"
+    fi
+    if ! merge "$address"; then
+        record "$address" "sync failed"
+        echo "$address: sync failed" >&2
+        return 1
+    fi
+    record "$address" "synced"
+    echo "$address: synced"
+}
+
+# The addresses given, after checking them, or with --all every one set up.
+select_addresses() {
+    local address
+    if [ "$1" = --all ]; then
+        mapfile -t addresses < <(configured)
+        return
+    fi
+    for address in "$@"; do
+        valid_address "$address"
+        [ -e "$(conf "$address")" ] || die "$address is not set up"
+        [ -e "$(state "$address")" ] || die "$address has no first copy yet; run first"
+    done
+    addresses=("$@")
+}
+
+cmd_sync() {
+    [ $# -gt 0 ] || usage
+    local addresses=() address failed=0
+    select_addresses "$@"
+    # The timer must not start a second run while one is still going.
+    exec 9>"$LOCK"
+    if ! flock -n 9; then
+        echo "another run of sovereign-migrate is still going; nothing done"
+        return 0
+    fi
+    for address in "${addresses[@]}"; do
+        if [ ! -e "$(state "$address")" ]; then
+            echo "$address: no first copy yet, skipped"
+            continue
+        fi
+        sync_one "$address" || failed=$((failed + 1))
+    done
+    [ "$failed" -eq 0 ] || die "$failed of ${#addresses[@]} mailboxes failed"
+}
+
+cmd_switch() {
+    [ $# -gt 0 ] || usage
+    local addresses=() address
+    select_addresses "$@"
+    exec 9>"$LOCK"
+    flock 9
+    for address in "${addresses[@]}"; do
+        if [ ! -e "$(state "$address")" ]; then
+            echo "$address: no first copy yet, skipped"
+        elif [ -e "$(switched "$address")" ]; then
+            echo "$address: switched already"
+        else
+            mark_switched "$address"
+            record "$address" "switched"
+            echo "$address: switched: mail here is kept from now on"
+        fi
+    done
+}
+
+cmd_status() {
+    local addresses=() address host phase last
+    if [ $# -gt 0 ]; then addresses=("$@"); else mapfile -t addresses < <(configured); fi
+    [ ${#addresses[@]} -gt 0 ] || { echo "no mailboxes set up"; return 0; }
+    printf '%-40s %-30s %-9s %s\n' MAILBOX "OLD SERVER" PHASE "LAST RESULT"
+    for address in "${addresses[@]}"; do
+        valid_address "$address"
+        [ -e "$(conf "$address")" ] || die "$address is not set up"
+        host=$(sed -n 's/^imapc_host = //p' "$(conf "$address")")
+        if [ -e "$(switched "$address")" ]; then
+            phase=switched
+        elif [ -e "$(state "$address")" ]; then
+            phase=mirror
+        else
+            phase=new
+        fi
+        last=$(cat "$(result "$address")" 2>/dev/null || echo -)
+        printf '%-40s %-30s %-9s %s\n' "$address" "$host" "$phase" "$last"
+    done
+}
+
+cmd_compare() {
+    local address=${1:-}
+    [ -n "$address" ] || usage
+    valid_address "$address"
+    [ -e "$(conf "$address")" ] || die "$address is not set up"
+    local old here
+    old=$(remote "$address" status messages '*' 2>/dev/null) || die "could not read the old server"
+    here=$(doveadm mailbox status -u "$address" messages '*')
+    # Folder names may differ in their separator (INBOX.Sent on some servers).
+    printf '%-40s %8s %8s\n' FOLDER OLD HERE
+    {
+        sed -n 's/^\(.*\) messages=\([0-9]*\)$/\1\told\t\2/p' <<<"$old"
+        sed -n 's/^\(.*\) messages=\([0-9]*\)$/\1\there\t\2/p' <<<"$here"
+    } | awk -F'\t' '
+        { name[$1] = 1; count[$1, $2] = $3 }
+        END {
+            for (n in name) {
+                o = ((n, "old") in count) ? count[n, "old"] : "-"
+                h = ((n, "here") in count) ? count[n, "here"] : "-"
+                mark = (o == h) ? "" : "  <-"
+                printf "%-40s %8s %8s%s\n", n, o, h, mark
+            }
+        }' | sort
+}
+
+cmd_remove() {
+    [ $# -gt 0 ] || usage
+    local addresses=() address
+    if [ "$1" = --all ]; then mapfile -t addresses < <(configured); else addresses=("$@"); fi
+    for address in "${addresses[@]}"; do
+        valid_address "$address"
+        rm -f "$(conf "$address")" "$DIR/$address.password" "$(state "$address")" "$(result "$address")" \
+            "$(uids "$address")" "$(switched "$address")"
+        echo "$address: removed"
+    done
+}
+
+[ "$(id -u)" -eq 0 ] || die "run as root"
+umask 077
+command=${1:-}
+[ -n "$command" ] || usage
+shift
+case $command in
+add) cmd_add "$@" ;;
+first) cmd_first "$@" ;;
+sync) cmd_sync "$@" ;;
+switch) cmd_switch "$@" ;;
+status) cmd_status "$@" ;;
+compare) cmd_compare "$@" ;;
+remove) cmd_remove "$@" ;;
+*) usage ;;
+esac
+{% endraw %}

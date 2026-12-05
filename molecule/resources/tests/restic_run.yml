@@ -15,5 +15,7 @@
       when: false
     - role: integrity
       when: false
+    - role: migration
+      when: false
     - role: restic
     - role: systemd_timers
