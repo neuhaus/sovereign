@@ -30,6 +30,14 @@ mailboxes from an old IMAP server, with an optional timer: a mirror phase
 until the switch, then one-way syncs that keep the mail on the new server.
 `test_migration.py` passes against the existing Debian 13 instances (11
 tests); a full run with it is still due.
+Then SSH (2026-12-05): OpenSSH 10.6 from `trixie-backports` (the backports
+source moved from the postfix role to preflight), and no 256-bit elliptic
+curves on the server's side: no `curve25519-sha256` or `ecdh-sha2-nistp256`
+key exchange, a P-384 ECDSA host key, a 4096-bit RSA host key, the Ed25519
+host key not offered. Users' keys on 256-bit curves are still accepted; the
+README asks for P-384/P-521 keys. Checked by hand in a Debian 13 container
+(backports install, `sshd -t`, offered host keys, refused 256-bit key
+exchange); the Molecule run is CI's, on `b9e6bc5`.
 
 Results of Phase 5.5 (2026-11-12), Debian 13 only so far:
 
@@ -133,6 +141,13 @@ unattended_upgrades, systemd_timers, node_exporter.
   (999 in the chroots, 101 in CI).
 - Debian Testing changed Postfix's chroot default (13: chroot, Testing: none);
   the role keeps Debian's master.cf and only adds the submission service.
+- Debian's OpenSSH 10.6 creates a fourth host key, the post-quantum hybrid
+  `ssh-mldsa44-ed25519` (ML-DSA-44 with Ed25519), and offers it. Kept: both
+  halves are at the ~128-bit level, but a host key signature only has to hold
+  during the connection.
+- Replacing the ECDSA and RSA host keys and no longer offering Ed25519 makes
+  existing clients ask again (another key type) or warn of a changed RSA key;
+  compare the fingerprints on the server.
 - OpenSSH >= 10.1 throttles failed logins itself ("drop connection ...
   penalty"); the fail2ban role counts those lines too.
 - postsrsd via socketmap rewrites the envelope sender of all foreign mail,
