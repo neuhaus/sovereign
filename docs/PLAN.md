@@ -379,6 +379,7 @@ Today the mail domains' records live with the owner's DNS provider, and the valu
 | Antivirus | no local ClamAV; Rspamd attachment policy, optional remote ClamAV |
 | Rspamd version | Debian packages as they are (3.12 / 4.1), one configuration |
 | postsrsd | 2.x, from `trixie-backports` on Debian 13 |
+| OpenSSH | >= 10.6, from `trixie-backports` on Debian 13 |
 | Mail metrics | Dovecot OpenMetrics endpoint instead of mtail |
 | Outbound MTA-STS | postfix-mta-sts-resolver behind a DANE-precedence socketmap |
 | Rspamd web UI | localhost only (SSH tunnel), random controller password |

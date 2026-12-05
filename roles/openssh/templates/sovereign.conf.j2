@@ -10,3 +10,12 @@ KbdInteractiveAuthentication no
 MACs -hmac-sha1,hmac-sha1-etm@openssh.com,umac-64-etm@openssh.com,umac-64@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512
 # RSA keys below this size are refused (OpenSSH's own minimum is 1024).
 RequiredRSASize {{ openssh_required_rsa_size }}
+# No 256-bit elliptic curves (P-256, Curve25519, about 128 bits of security)
+# on the server's side. Key exchange keeps P-384, P-521 and the post-quantum
+# hybrids mlkem768x25519 and sntrup761x25519, whose post-quantum half carries
+# the strength. The hybrid mlkem768nistp256-sha256 is off by default anyway.
+KexAlgorithms -curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256
+# Host keys: the ECDSA key (P-384 or P-521), RSA and the hybrid
+# ssh-mldsa44-ed25519. Debian's Ed25519 host key stays on disk, not offered.
+HostKeyAlgorithms -ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256,ecdsa-sha2-nistp256-cert-v01@openssh.com
+# Users' keys on 256-bit curves (Ed25519, P-256, every FIDO key) are still accepted.

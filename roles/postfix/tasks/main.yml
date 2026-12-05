@@ -1,23 +1,8 @@
 ---
 # postsrsd 2 (socketmap) is in Debian Testing and in trixie-backports; Debian
-# 13 itself ships 1.x with a different interface. Only postsrsd is installed
-# from backports (backports are pinned below stable by default).
-- name: Add trixie-backports
-  ansible.builtin.copy:
-    dest: /etc/apt/sources.list.d/debian-backports.sources
-    owner: root
-    group: root
-    mode: "0644"
-    content: |
-      # Managed by Ansible (postfix role): postsrsd 2 for Debian 13.
-      Types: deb
-      URIs: http://deb.debian.org/debian
-      Suites: trixie-backports
-      Components: main
-      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-  when: sovereign_debian_track == 'trixie'
-  register: postfix_backports_source
-
+# 13 itself ships 1.x with a different interface. The preflight role adds
+# trixie-backports; only postsrsd comes from there (backports are pinned below
+# stable by default).
 - name: Install postfix
   ansible.builtin.apt:
     name:
@@ -26,7 +11,7 @@
       - postfix-sqlite
     state: present
     update_cache: true
-    cache_valid_time: "{{ 0 if postfix_backports_source is changed else 3600 }}"
+    cache_valid_time: 3600
 
 - name: Install postsrsd
   ansible.builtin.apt:

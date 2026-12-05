@@ -58,7 +58,7 @@ The backup host does not need to be reachable from the internet, or from the mai
 ### On the mail server
 
     restic_trigger_keys:
-      - ssh-ed25519 AAAA... backup@backuphost
+      - ecdsa-sha2-nistp384 AAAA... backup@backuphost
     restic_repository: rest:http://127.0.0.1:8000/mail/
     restic_prune_enabled: false
 

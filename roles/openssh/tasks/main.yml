@@ -1,4 +1,11 @@
 ---
+- name: Assert a supported ECDSA host key size
+  ansible.builtin.assert:
+    that:
+      - openssh_ecdsa_host_key_bits | int in [384, 521]
+    fail_msg: "openssh_ecdsa_host_key_bits must be 384 or 521, not {{ openssh_ecdsa_host_key_bits }}."
+    quiet: true
+
 # Without this check, turning off password logins could lock you out for good.
 - name: Look up the login user
   ansible.builtin.getent:
@@ -47,16 +54,66 @@
     fail_msg: >-
       All of {{ openssh_login_user }}'s keys are RSA keys shorter than
       {{ openssh_required_rsa_size }} bits (or DSA keys), which sshd will refuse.
-      Add an Ed25519 key (ssh-keygen -t ed25519) or an RSA key of at least
+      Add an ECDSA key (ssh-keygen -t ecdsa -b 384) or an RSA key of at least
       {{ openssh_required_rsa_size }} bits first, or you would be locked out of this server.
     quiet: true
 
+# Debian 13 ships OpenSSH 10.0; trixie-backports and Testing have 10.6. "latest"
+# also upgrades the openssh-server every Debian install already has.
 - name: Install openssh-server
   ansible.builtin.apt:
     name: openssh-server
-    state: present
+    state: latest  # noqa: package-latest
+    default_release: "{{ 'trixie-backports' if sovereign_debian_track == 'trixie' else omit }}"
     update_cache: true
     cache_valid_time: 3600
+
+- name: Read the installed openssh-server version
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, -f, "${Version}", openssh-server]
+  register: openssh_installed_version
+  changed_when: false
+  check_mode: false
+
+- name: Compare it with the minimum version
+  ansible.builtin.command:
+    argv: [dpkg, --compare-versions, "{{ openssh_installed_version.stdout }}", ge, "{{ openssh_min_version }}"]
+  register: openssh_version_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# In check mode the upgrade above did not happen.
+- name: Assert the minimum OpenSSH version
+  ansible.builtin.assert:
+    that:
+      - openssh_version_check.rc == 0 or ansible_check_mode
+    fail_msg: >-
+      openssh-server {{ openssh_installed_version.stdout }} is installed, but at
+      least {{ openssh_min_version }} is needed (trixie-backports or Testing).
+    quiet: true
+
+# Debian creates a P-256 ECDSA host key; replace it with a larger curve. The
+# RSA host key stays as Debian made it (3072 bits); the Ed25519 one is not
+# offered (sovereign.conf.j2).
+- name: Read the ECDSA host key size
+  ansible.builtin.command:
+    argv: [ssh-keygen, -l, -f, /etc/ssh/ssh_host_ecdsa_key.pub]
+  register: openssh_ecdsa_host_key
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Replace the ECDSA host key
+  ansible.builtin.shell:
+    cmd: >-
+      rm -f /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ecdsa_key.pub &&
+      ssh-keygen -q -t ecdsa -b {{ openssh_ecdsa_host_key_bits | int }} -N '' -C '' -f /etc/ssh/ssh_host_ecdsa_key
+  when: >-
+    openssh_ecdsa_host_key.rc != 0
+    or (openssh_ecdsa_host_key.stdout.split(' ')[0] | int) != (openssh_ecdsa_host_key_bits | int)
+  changed_when: true
+  notify: OpenSSH configuration changed
 
 # The first value of a setting wins, and sshd_config includes this directory at
 # its top, so this also beats files such as cloud-init's 50-cloud-init.conf.

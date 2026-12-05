@@ -16,7 +16,7 @@ An encrypted server waits at boot for the passphrase. A small SSH server in the 
 
 Allow only your key, and only the unlock command, in `/etc/dropbear/initramfs/authorized_keys`:
 
-    no-port-forwarding,no-agent-forwarding,no-x11-forwarding,command="/usr/bin/cryptroot-unlock" ssh-ed25519 AAAA... you@example
+    no-port-forwarding,no-agent-forwarding,no-x11-forwarding,command="/usr/bin/cryptroot-unlock" ecdsa-sha2-nistp384 AAAA... you@example
 
 Set a separate port, so that SSH clients do not confuse this host key with the normal one, in `/etc/dropbear/initramfs/dropbear.conf`:
 

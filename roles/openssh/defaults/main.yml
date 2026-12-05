@@ -7,3 +7,10 @@ openssh_login_user: "{{ ansible_facts['env']['SUDO_USER'] | default(ansible_fact
 # its 120-bit security level). The role stops if the login user would be left
 # without an accepted key.
 openssh_required_rsa_size: 3072
+
+# Size of the ECDSA host key's curve: 384 (P-384) or 521 (P-521). Debian's
+# default P-256 key is replaced.
+openssh_ecdsa_host_key_bits: 384
+
+# The role stops if the installed openssh-server is older (Debian epoch 1:).
+openssh_min_version: "1:10.6p2"

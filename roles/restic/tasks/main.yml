@@ -14,7 +14,7 @@
       - restic_trigger_entry.key | default('') is match('^(ssh|ecdsa|sk)-[^ ]+ [A-Za-z0-9+/=]+')
       - restic_trigger_entry.keys() | difference(['key', 'from']) | length == 0
     fail_msg: >-
-      Entries in restic_trigger_keys are public keys ("ssh-ed25519 AAAA... comment"),
+      Entries in restic_trigger_keys are public keys ("ecdsa-sha2-nistp384 AAAA... comment"),
       or a mapping with key and optionally from: {{ item }}
     quiet: true
   loop: "{{ restic_trigger_keys }}"

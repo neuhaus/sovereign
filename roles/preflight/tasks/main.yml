@@ -1,7 +1,8 @@
 ---
 # Fail early on unsupported controllers and targets, and expose the Debian
 # track as the global fact `sovereign_debian_track` ("trixie" or "testing").
-# Later roles use it to select apt suites and version-specific logic.
+# Later roles use it to select apt suites and version-specific logic. On
+# Debian 13 it also adds trixie-backports, for the roles that install from it.
 
 - name: Assert supported ansible-core version
   ansible.builtin.assert:
@@ -37,3 +38,27 @@
       Unsupported Debian version '{{ preflight_debian_version.content | b64decode | trim }}'.
       Supported: {{ preflight_supported_tracks | join(', ') }}.
     quiet: true
+
+# Backports are pinned below stable by default: only packages a role asks for
+# with default_release come from there (openssh-server, postsrsd).
+- name: Add trixie-backports
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/debian-backports.sources
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (preflight role): openssh-server and postsrsd for Debian 13.
+      Types: deb
+      URIs: http://deb.debian.org/debian
+      Suites: trixie-backports
+      Components: main
+      Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+  when: sovereign_debian_track == 'trixie'
+  register: preflight_backports_source
+
+# Not a handler: the openssh role installs from backports right afterwards.
+- name: Update the package lists for trixie-backports  # noqa: no-handler
+  ansible.builtin.apt:
+    update_cache: true
+  when: preflight_backports_source is changed

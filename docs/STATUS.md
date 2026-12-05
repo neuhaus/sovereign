@@ -98,6 +98,7 @@ unattended_upgrades, systemd_timers, node_exporter.
 | Antivirus | no ClamAV; Rspamd attachment policy (executables/scripts rejected, also in archives and with double extensions); optional remote ClamAV | ClamAV needs ~1-1.5 GB RAM, too much for a 2 GB server |
 | Rspamd | Debian packages as they are (3.12 on 13, 4.1 on Testing) | no backport exists; same config works for both |
 | postsrsd | 2.x from `trixie-backports` on Debian 13 | Debian 13 ships 1.x with a different interface; Testing has 2.x |
+| OpenSSH | >= 10.6 from `trixie-backports` on Debian 13 | Debian 13 ships 10.0; Testing has 10.6 |
 | Mail exporters | Dovecot's own OpenMetrics endpoint (port 9900) instead of mtail | no syslog files on Debian 13; Postfix exporter differs widely between releases |
 | Rspamd web UI | localhost only (SSH tunnel), Debian's default password `q1` replaced by a random hash | |
 | Outbound MTA-STS | small socketmap shim: DANE (TLSA via DNSSEC) first, else postfix-mta-sts-resolver | the resolver alone lets MTA-STS override DANE (against RFC 8461) |

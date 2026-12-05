@@ -33,6 +33,12 @@ Installation
     install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
     # put your public key into /home/deploy/.ssh/authorized_keys, owned by deploy
 
+No key yet? Create one on your computer, then copy the `.pub` file's line into `authorized_keys`:
+
+    ssh-keygen -t ecdsa -b 384     # or -b 521
+
+Elliptic curves of 256 bits are no longer considered strong enough, and the server avoids them for its own keys. That rules out `ssh-keygen -t ed25519` (Curve25519) and plain `ssh-keygen -t ecdsa`, which picks P-256. The server still accepts such keys, so an existing one keeps working, but a new key should be P-384 or P-521. FIDO security keys (`ed25519-sk`, `ecdsa-sk`) only offer 256-bit curves. RSA works too, from 3072 bits on (`ssh-keygen -t rsa -b 4096`).
+
 Make sure this key works: the playbook turns off SSH password logins for the whole server, and it stops if the user it connects as has no valid key. After the first run, **log in once more from a second terminal before closing your session,** to be sure you still can.
 
 **2. Configure.** On your computer:

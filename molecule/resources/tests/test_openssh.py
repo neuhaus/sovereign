@@ -33,6 +33,31 @@ def test_effective_configuration(host):
     assert not [mac for mac in macs if "sha1" in mac or "umac-64" in mac], macs
     assert "hmac-sha2-256-etm@openssh.com" in macs, macs
     assert "requiredrsasize 3072" in settings
+    [kex] = [line.split()[1].split(",") for line in settings if line.startswith("kexalgorithms ")]
+    assert not [k for k in kex if "nistp256" in k or k.startswith("curve25519")], kex
+    assert "ecdh-sha2-nistp384" in kex and "mlkem768x25519-sha256" in kex, kex
+
+
+def test_openssh_version(host):
+    # Debian 13 ships 10.0; the role installs 10.6 from trixie-backports.
+    version = host.package("openssh-server").version
+    assert host.run("dpkg --compare-versions %s ge 1:10.6p2", version).rc == 0, version
+
+
+def test_ecdsa_host_key_is_p384(host):
+    assert host.check_output("ssh-keygen -l -f /etc/ssh/ssh_host_ecdsa_key.pub").startswith("384 ")
+
+
+def test_server_offers_no_256_bit_host_keys(dns, mail_ip):
+    lines = dns.check_output("ssh-keyscan -T 10 %s 2>/dev/null", mail_ip).splitlines()
+    offered = [line.split()[1] for line in lines if line and not line.startswith("#")]
+    assert "ecdsa-sha2-nistp384" in offered and "ssh-ed25519" not in offered, offered
+    assert not [key for key in offered if "nistp256" in key], offered
+
+
+def test_256_bit_key_exchange_refused(dns, mail_ip):
+    result = dns.run("ssh %s -o KexAlgorithms=curve25519-sha256,ecdh-sha2-nistp256 -i /root/.ssh/sovtest_ed25519 root@%s true" % (OPTIONS, mail_ip))
+    assert result.rc != 0 and "no matching key exchange method found" in result.stderr, result.stderr
 
 
 @pytest.mark.parametrize("mac", ["hmac-sha1", "umac-64-etm@openssh.com", "umac-64@openssh.com", "hmac-sha2-256"])
@@ -56,6 +81,24 @@ def test_rsa_key_minimum(host, dns, mail_ip, bits, accepted):
         assert (result.rc == 0 and "logged-in" in result.stdout) == accepted, result.stderr
     finally:
         host.run("userdel -r sshrsa")
+
+
+@pytest.mark.parametrize("bits", [256, 384])
+def test_ecdsa_user_keys_accepted(host, dns, mail_ip, bits):
+    # The server avoids 256-bit curves for itself, but still accepts users' keys
+    # on them (test_key_login_still_works uses an Ed25519 key).
+    key = "/root/.ssh/sovtest_ecdsa%d" % bits
+    dns.run("test -f %s || ssh-keygen -q -t ecdsa -b %d -N '' -f %s" % (key, bits, key))
+    host.run("userdel -r sshecdsa")
+    host.check_output("useradd -m -s /bin/sh sshecdsa")
+    try:
+        host.check_output(
+            "install -d -o sshecdsa -m 0700 ~sshecdsa/.ssh && echo %s > ~sshecdsa/.ssh/authorized_keys", dns.check_output("cat %s.pub", key)
+        )
+        result = dns.run("ssh %s -o IdentitiesOnly=yes -i %s sshecdsa@%s echo logged-in" % (OPTIONS, key, mail_ip))
+        assert result.rc == 0 and "logged-in" in result.stdout, result.stderr
+    finally:
+        host.run("userdel -r sshecdsa")
 
 
 def test_server_offers_only_public_keys(dns, mail_ip):

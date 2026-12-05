@@ -36,8 +36,8 @@ restic_keep_monthly: 6
 # in from (sshd's from= pattern list):
 #
 #   restic_trigger_keys:
-#     - ssh-ed25519 AAAA... backup@backuphost
-#     - key: ssh-ed25519 AAAA... backup@other
+#     - ecdsa-sha2-nistp384 AAAA... backup@backuphost
+#     - key: ecdsa-sha2-nistp384 AAAA... backup@other
 #       from: "192.0.2.10,2001:db8::10"
 #
 # Each key can only open the tunnels below and run the trigger script with
