@@ -22,6 +22,9 @@
     - role: mta_sts
     - role: autoconfig
     - role: rspamd
+    # After rspamd: its socket belongs to Rspamd's group. Before postfix, so
+    # that no mail arrives before the scanner is ready.
+    - role: clamav
     - role: postfix
     - role: dovecot
     - role: radicale

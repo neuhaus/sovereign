@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: clamav
+  author: Sovereign contributors
+  description: ClamAV virus scanner for Rspamd, with signature updates by freshclam
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []

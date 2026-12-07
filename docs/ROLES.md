@@ -126,11 +126,25 @@ Runs in a systemd sandbox (`rspamd.service.d/sovereign-hardening.conf`): read-on
 
 The Debian packages as they are (3.12 and 4.1), since no backport exists and one configuration works for both. Used as a milter, and mail is deferred while it is down rather than passed unfiltered.
 
-There is no ClamAV, because it needs 1 to 1.5 GB of RAM on a server with about 2. An attachment policy rejects executables and scripts, also inside archives and with double extensions, which stops most mail-borne malware at no memory cost. A ClamAV on another host can be configured.
+Attachments go to ClamAV (see [clamav](#clamav)); a virus rejects the message. A failed scan defers it (4xx, `force_actions`), because Rspamd would otherwise pass it unscanned. A scan may take 20 seconds without retries, and Rspamd's time per message is raised to 30: a scan still running when that ends would count as clean. An attachment policy rejects executables and scripts in addition, also inside archives and with double extensions, since new malware arrives before its signature does.
 
 Redis (Bayes data, rate limits) listens only on a Unix socket (`rspamd_redis_socket`, mode 0770, group `redis`, which `_rspamd` joins), no TCP port: other local users can't reach it. Its settings are in `/etc/redis/sovereign.conf`, which includes Debian's `redis.conf` and overrides parts of it; a drop-in starts Redis with that file. `redis.conf` itself is a conffile and stays Debian's (older versions of the role edited it; the role restores it).
 
 One DKIM key per domain (RSA, 3072 bits: `rspamd_dkim_key_bits`), generated once and never replaced. RSA rather than Ed25519, which Gmail and Microsoft don't verify (RFC 8463 would need both signatures). The web interface is reachable from localhost only, and Debian's default controller password is replaced.
+
+## clamav
+
+ClamAV from Debian, for Rspamd: clamd scans what Rspamd streams to it and never opens mail files, freshclam keeps the signatures current. It runs after the rspamd role, whose group owns the socket, and before postfix, so that no mail arrives before the scanner is ready.
+
+**Memory: the reason for the 4 GB target.** Everything else fits in about 2 GB (one search indexer, Redis capped at 256 MB, PHP workers on demand). clamd holds the signatures in memory, about 1.2 GB. `ConcurrentDatabaseReload` (Debian's default) loads an update next to the old copy, so scanning never pauses, at the price of about 2.4 GB for a minute or so; a database that fails to load leaves the old one in use. freshclam's own test load of each update (`TestDatabases`) is off: it would hold another copy, and clamd's reload already checks it. Without the concurrent reload, scans would stop for that minute and every message with an attachment, outgoing ones too, would be deferred several times a day.
+
+**Own configuration files** in `/etc/clamav/sovereign/`, passed with `--config-file` in drop-ins. Debian's `clamd.conf` and `freshclam.conf` are no conffiles but generated from debconf answers and merged with `ucf` on every update, which asks once they have been edited. The packages' AppArmor profiles (enforce mode) only allow Debian's paths, so the role adds its directory in `/etc/apparmor.d/local/`. The packages are installed with `policy-rc.d` blocking service starts, or Debian's freshclam would fetch the signatures as root with Debian's settings before the role's are in place; the role downloads them once itself, because clamd only starts once they exist (a condition in Debian's units).
+
+**Socket:** systemd's (`clamav-daemon.socket`), with mode 0660 and group `_rspamd` instead of Debian's 0666: clamd scans whatever any local user sends, and each scan costs CPU and memory. freshclam reaches it as the owner (`NotifyClamd`). The socket outlives a clamd restart, so Rspamd's connections wait instead of failing at once.
+
+Both run in a systemd sandbox as `clamav` from the start (Debian starts them as root and lets them switch), with no capabilities, a read-only system, no writable executable memory (Debian builds the bytecode engine as an interpreter) and a system call filter. Under `/var` they see only `/var/lib/clamav` (read-only for clamd); in `/etc` other services' secrets are hidden (`clamav_inaccessible_paths`). clamd, which unpacks hostile archives and documents all day, has no network at all (`PrivateNetwork`, only `AF_UNIX`): its socket comes from systemd and it logs through `/dev/log`. freshclam needs HTTPS to a CDN whose addresses change, so it has no IP filter.
+
+**Updates:** 12 checks a day (ClamAV's mirrors ask for at most one an hour). `clamav_private_mirror` points freshclam at a mirror of your own instead; the tests use one on the `dns` instance, so that each run fetches the signatures from ClamAV's CDN once rather than once per instance. Debian ships new ClamAV versions through `stable-updates`, which the unattended_upgrades role includes, since ClamAV's mirrors stop serving signatures to versions past their end of life. `sovereign-clamav-metrics` asks clamd hourly for the build time of the signatures it has loaded, so a failing download and a missed reload both show up (`SovereignVirusSignaturesOld`).
 
 ## postfix
 
@@ -152,7 +166,7 @@ The metrics port (9900) listens only on loopback without `monitoring_sources`, a
 
 **mail_crypt** with one global key pair encrypts message files only. The index cache and the search index hold headers and terms in plaintext, which disk encryption has to cover. A per-user key would protect more only with a design where the server does not always have the key, which conflicts with delivery and search.
 
-**At most 4 auth workers** (`dovecot_auth_worker_limit`) check passwords. Each Argon2id check takes 64 MiB for about 55 ms, so Dovecot's default of one worker per waiting login let a burst of logins start 20 and more, over 1 GB on a 2 GB server. With 4, the peak stays near 250 MB; further logins wait in line; the CPU is the limit anyway (about 36 checks per second on the two-core test VM).
+**At most 4 auth workers** (`dovecot_auth_worker_limit`) check passwords. Each Argon2id check takes 64 MiB for about 55 ms, so Dovecot's default of one worker per waiting login let a burst of logins start 20 and more, over 1 GB. With 4, the peak stays near 250 MB; further logins wait in line; the CPU is the limit anyway (about 36 checks per second on the two-core test VM).
 
 **A generic authentication socket** (`auth-external`, group `dovecot-auth`) lets local services check logins by joining the group. Dovecot does not need to know about them, and no role order depends on it.
 
@@ -200,7 +214,7 @@ A disaster recovery restores first and then runs the playbook. In the other orde
 
 ## unattended_upgrades
 
-Security updates, on Debian 13 also for packages from backports, as openssh-server and postsrsd are. Automatic reboots are opt-in, because a server with an encrypted disk then waits for a remote unlock. A failed upgrade is mailed to `root`, which reaches the postmaster; successful ones only go to the journal.
+Security updates, on Debian 13 also for packages from backports, as openssh-server and postsrsd are, and from `stable-updates` (for ClamAV, see [clamav](#clamav)). Automatic reboots are opt-in, because a server with an encrypted disk then waits for a remote unlock. A failed upgrade is mailed to `root`, which reaches the postmaster; successful ones only go to the journal.
 
 **Conffiles:** when a package update changes a configuration file that differs on the server, dpkg asks, and unattended upgrades hold the package back instead, security updates included. The roles leave Debian's conffiles alone where the software offers another way: Redis includes `redis.conf` from a file of our own, Radicale and the MTA-STS resolver start with our configuration file (`--config` in a drop-in), the node exporter reads a second environment file, Roundcube's plugin settings are in its main configuration (Debian's plugin files are empty and stay so). Servers set up by older versions get Debian's files back (`conffile_restore`, a helper role the others call: it reinstalls the package with `--force-confmiss`). nftables keeps `/etc/nftables.conf`, where admins look for the ruleset, and Debian's version would flush every table on a manual reload. As a safety net for such cases, `--force-confold` keeps the installed file and installs the update anyway, also for manual `apt` runs. `dpkg --verify` lists the conffiles that differ.
 

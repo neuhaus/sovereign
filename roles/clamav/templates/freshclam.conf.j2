@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# Signature updates. freshclam runs as the clamav user (systemd drop-in).
+DatabaseDirectory /var/lib/clamav
+DatabaseOwner clamav
+Foreground yes
+LogSyslog yes
+LogFacility LOG_MAIL
+
+{% if clamav_private_mirror %}
+PrivateMirror {{ clamav_private_mirror }}
+{% else %}
+DatabaseMirror database.clamav.net
+{% endif %}
+Checks {{ clamav_checks_per_day }}
+
+# Tell clamd to reload right away.
+NotifyClamd {{ clamav_config_dir }}/clamd.conf
+# clamd's reload checks new signatures; see docs/ROLES.md.
+TestDatabases no

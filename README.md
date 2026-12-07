@@ -15,10 +15,11 @@ What you get
 - **Calendars and contacts** with Radicale, including shared ones.
 - **Encrypted offsite backups** with Restic, and a tested restore.
 - **Hardening and upkeep:** SSH with keys only, nftables firewall, fail2ban, a systemd sandbox for every service that faces the network or handles outside data, kernel hardening, a DNSSEC-validating resolver, automatic security updates, a daily integrity check (package files, unowned files, AIDE), a mail to the postmaster when files changed, a reboot is pending, an upgrade fails or the TLSA record no longer matches, Prometheus metrics.
+- **Virus scanning** of attachments with ClamAV, plus a policy that rejects executables and scripts.
 - **Several mail domains** on one server, each with its own mailboxes and DKIM key.
 - **Administration as code:** domains, mailboxes and aliases on the server follow one YAML file exactly.
 
-It fits on a server with about 2 GB of RAM. It deliberately has no admin web interface, database server or local virus scanner.
+It needs a server with about 4 GB of RAM ([why](docs/ROLES.md#clamav)). It deliberately has no admin web interface or database server.
 
 Installation
 ------------

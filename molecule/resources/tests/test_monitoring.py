@@ -40,7 +40,7 @@ def test_every_metric_in_the_rules_exists(host, sovtest_vars):
     # Run every job that writes a textfile metric once, so the test does not
     # depend on timers or on the order of the test files.
     backups = not without_restic(sovtest_vars)
-    for unit in ("sovereign-mailqueue-metrics", "sovereign-support-status", "sovereign-reboot-pending", "sovereign-dane-check", "sovereign-integrity-check") + (("sovereign-backup", "sovereign-backup-check") if backups else ()):
+    for unit in ("sovereign-mailqueue-metrics", "sovereign-support-status", "sovereign-reboot-pending", "sovereign-dane-check", "sovereign-integrity-check", "sovereign-clamav-metrics") + (("sovereign-backup", "sovereign-backup-check") if backups else ()):
         host.check_output("systemctl start %s.service", unit)
     rules = yaml.safe_load((MONITORING / "alerts.yml").read_text())
     used = set()
@@ -90,6 +90,13 @@ def test_certificate_expiry_metric(host, ansible_var):
     line = 'sovereign_certificate_expiry_timestamp_seconds{name="%s"} ' % name
     values = [entry[len(line):] for entry in metrics(host).splitlines() if entry.startswith(line)]
     assert len(values) == 1 and float(values[0]) == float(expiry), values
+
+
+def test_clamav_signature_age_metric(host):
+    # The mirror on dns downloads fresh signatures for every test run.
+    host.check_output("systemctl start sovereign-clamav-metrics.service")
+    m = re.search(r"^sovereign_clamav_signatures_timestamp_seconds (\S+)$", metrics(host), re.M)
+    assert m and 0 < time.time() - float(m.group(1)) < 7 * 86400, m and m.group(0)
 
 
 # --- Sandbox -----------------------------------------------------------------

@@ -1,0 +1,36 @@
+# {{ ansible_managed }}
+# Sandbox for freshclam (see docs/ROLES.md): as clamav, no capabilities,
+# writes only the signatures. No IP filter: the CDN's addresses change.
+[Service]
+User=clamav
+Group=clamav
+ExecStart=
+ExecStart=/usr/bin/freshclam -d --foreground=true --config-file={{ clamav_config_dir }}/freshclam.conf
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+# Allowlist: an empty /var with only the signatures.
+TemporaryFileSystem=/var:ro /srv:ro /opt:ro /mnt:ro /media:ro
+BindPaths=/var/lib/clamav
+ReadWritePaths=/var/lib/clamav
+InaccessiblePaths={{ clamav_inaccessible_paths | map('regex_replace', '^', '-') | join(' ') }}
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+# AF_UNIX: syslog and clamd's socket (NotifyClamd).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

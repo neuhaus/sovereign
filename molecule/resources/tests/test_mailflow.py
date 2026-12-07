@@ -459,6 +459,57 @@ def test_dangerous_attachments_rejected(client, ctx, kind):
     assert not result["ok"] and "554" in result["error"], result
 
 
+# Virus scanner (clamav role)
+
+CLAMD_CONF = "/etc/clamav/sovereign/clamd.conf"
+
+
+@pytest.mark.parametrize("service", ["clamav-daemon", "clamav-freshclam"])
+def test_clamav_services_running(host, service):
+    assert host.service(service).is_running
+    assert host.service(service).is_enabled
+
+
+def test_clamd_socket_only_for_rspamd(host):
+    sock = host.file("/run/clamav/clamd.ctl")
+    assert sock.is_socket and (sock.user, sock.group, sock.mode) == ("clamav", "_rspamd", 0o660)
+    ping = "timeout 30 clamdscan --config-file=%s --ping 1" % CLAMD_CONF
+    assert host.run("runuser -u _rspamd -- %s" % ping).rc == 0
+    for user in ("nobody", "vmail", "www-data"):
+        assert host.run("runuser -u %s -- %s" % (user, ping)).rc != 0, user
+
+
+def test_clamd_signatures_from_the_mirror(host):
+    # clamd reports the daily database it has loaded: "ClamAV 1.4.6/27839/<date>".
+    version = host.check_output("clamdscan --config-file=%s --version", CLAMD_CONF)
+    assert version.count("/") == 2 and int(version.split("/")[1]) > 0, version
+    assert "PrivateMirror http://" in host.file("/etc/clamav/sovereign/freshclam.conf").content_string
+
+
+def test_virus_rejected(client, ctx):
+    result = client("smtp", ctx["mail_ip"], "someone@origin.example", ctx["alice"], unique("virus"), "eicar")
+    assert not result["ok"] and "554" in result["error"] and "eicar" in result["error"].lower(), result
+
+
+def test_clean_attachment_delivered(client, ctx):
+    subject = unique("clean")
+    result = client("smtp", ctx["mail_ip"], "someone@origin.example", ctx["alice"], subject, "data")
+    assert result["ok"], result
+    assert delivered(client, ctx, ctx["alice"], ALICE, subject)
+
+
+def test_failed_scan_defers(host, client, ctx):
+    # A frozen clamd accepts the connection but never answers: after
+    # rspamd_clamav_timeout the scan fails, and the message is deferred
+    # instead of delivered unscanned.
+    host.check_output("systemctl kill --signal=SIGSTOP clamav-daemon")
+    try:
+        result = client("smtp", ctx["mail_ip"], "someone@origin.example", ctx["alice"], unique("avfail"), "data")
+    finally:
+        host.check_output("systemctl kill --signal=SIGCONT clamav-daemon")
+    assert not result["ok"] and "451" in result["error"], result
+
+
 def test_outbound_mail_is_dkim_signed(host, client, ctx, sink):
     subject = unique("dkim")
     sent = client("submit", ctx["mail_ip"], ctx["alice"], ALICE, ctx["alice"], "someone@" + ctx["external"], subject)
@@ -504,6 +555,10 @@ def test_moving_to_junk_trains_spam(host, client, ctx):
         ("redis-server", "redis-server", "/etc/redis/sovereign.conf"),
         ("radicale", "radicale", "/etc/radicale/sovereign.conf"),
         ("postfix-mta-sts-resolver", "postfix-mta-sts-resolver", "/etc/mta-sts-daemon.sovereign.yml"),
+        # Debian's clamd.conf and freshclam.conf are no conffiles but merged
+        # by ucf; they must stay unused.
+        ("clamav-daemon", "clamav-daemon", "/etc/clamav/sovereign/clamd.conf"),
+        ("clamav-freshclam", "clamav-freshclam", "/etc/clamav/sovereign/freshclam.conf"),
     ],
 )
 def test_service_uses_its_own_file_and_debians_stays_untouched(host, unit, package, ours):

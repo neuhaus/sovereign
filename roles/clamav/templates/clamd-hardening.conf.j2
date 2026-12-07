@@ -1,0 +1,39 @@
+# {{ ansible_managed }}
+# Sandbox for clamd (see docs/ROLES.md): as clamav, no capabilities, no
+# network; its socket comes from systemd, its log goes to /dev/log.
+[Service]
+User=clamav
+Group=clamav
+# Debian's debconf-generated extend.conf creates and chowns /run/clamav,
+# which needs root; systemd creates it for the socket.
+ExecStartPre=
+ExecStart=
+ExecStart=/usr/sbin/clamd --foreground=true --config-file={{ clamav_config_dir }}/clamd.conf
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+# Allowlist: an empty /var with only the signatures, read-only.
+TemporaryFileSystem=/var:ro /srv:ro /opt:ro /mnt:ro /media:ro
+BindReadOnlyPaths=/var/lib/clamav
+InaccessiblePaths={{ clamav_inaccessible_paths | map('regex_replace', '^', '-') | join(' ') }}
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# Debian builds ClamAV's bytecode engine as an interpreter, without a JIT.
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Debian's socket is open to every local user (mode 0666). Only Rspamd's
+# group may scan; freshclam (as clamav, the owner) tells clamd to reload.
+[Socket]
+SocketUser=clamav
+SocketGroup={{ clamav_socket_group }}
+SocketMode=0660

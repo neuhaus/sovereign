@@ -179,6 +179,8 @@ provisioner:
         # Backups stay on the instance; password for tests only.
         restic_repository: /var/backups/restic-test
         restic_password: sovtest-restic-pass
+        # Signatures from the mirror on dns (prepare.yml), not ClamAV's CDN.
+        clamav_private_mirror: "http://{{ sovtest_ips.dns }}:8080"
         # bob's submissions test the outbound rate limit.
         rspamd_ratelimit_user_burst: 10
         rspamd_ratelimit_user_rate: "1 / 1h"

@@ -1,0 +1,48 @@
+---
+# Sovereign's own configuration files; Debian's stay unused (docs/ROLES.md).
+clamav_config_dir: /etc/clamav/sovereign
+
+# clamd's socket, created by systemd (clamav-daemon.socket). Only Rspamd's
+# user (and root) may connect: clamd scans whatever it is sent, and every
+# scan costs CPU and memory.
+clamav_socket: /run/clamav/clamd.ctl
+clamav_socket_group: _rspamd
+
+# Largest stream clamd accepts. Rspamd sends each attachment separately, so
+# Postfix's message size limit (50 MiB) stays above every part. A larger part
+# would make clamd answer with an error, and the scan would fail every time.
+clamav_stream_max_length: 64M
+
+# Signature updates per day (freshclam). ClamAV's mirrors ask for at most one
+# check per hour.
+clamav_checks_per_day: 12
+
+# A mirror of your own instead of ClamAV's CDN, e.g. "http://mirror.example.org"
+# (a directory with daily.cvd, main.cvd and bytecode.cvd, as cvdupdate keeps
+# it). Empty: database.clamav.net.
+clamav_private_mirror: ""
+
+# freshclam and clamd see only the signature directory under /var, /srv,
+# /opt, /mnt and /media (an allowlist in the sandbox drop-ins); these secrets
+# in /etc are hidden as well. Missing paths are skipped.
+clamav_inaccessible_paths:
+  - /etc/letsencrypt
+  - /etc/ssl/private
+  - /etc/dovecot
+  - /etc/restic
+  - /etc/postsrsd.secret
+  - /etc/nginx
+  - /etc/radicale
+  - /etc/roundcube
+  - /etc/rspamd
+
+# Hourly: the build time of the signatures clamd has loaded, for
+# node_exporter (sovereign_clamav_signatures_timestamp_seconds).
+clamav_metrics_dir: "{{ node_exporter_textfile_dir | default('/var/lib/prometheus/node-exporter') }}"
+
+# Picked up by the systemd_timers role.
+clamav_timer_jobs:
+  - name: clamav-metrics
+    description: Export the age of the loaded ClamAV signatures
+    command: /usr/local/sbin/sovereign-clamav-metrics
+    on_calendar: hourly

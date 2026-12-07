@@ -16,6 +16,7 @@ import http.client
 import imaplib
 import io
 import json
+import os
 import re
 import smtplib
 import socket
@@ -43,7 +44,12 @@ def out(**kw):
 
 
 def message(frm, to, subject, kind="plain"):
-    """Build a test message. kind: plain, long (enough tokens for Bayes), exe, zip-exe."""
+    """Build a test message.
+
+    kind: plain, long (enough tokens for Bayes), exe, zip-exe, eicar (the
+    antivirus test file, under a name the attachment policy allows), data
+    (a harmless attachment that goes to the virus scanner).
+    """
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = frm, to, subject
     m["Message-ID"] = f"<{subject}@sovtest.example>"
@@ -60,6 +66,12 @@ def message(frm, to, subject, kind="plain"):
         with zipfile.ZipFile(buf, "w") as z:
             z.writestr("setup.exe", exe)
         m.add_attachment(buf.getvalue(), maintype="application", subtype="zip", filename="documents.zip")
+    elif kind == "eicar":
+        # In two pieces, so that no scanner flags this file itself.
+        eicar = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"
+        m.add_attachment(eicar.encode(), maintype="application", subtype="octet-stream", filename="report.dat")
+    elif kind == "data":
+        m.add_attachment(os.urandom(512), maintype="application", subtype="octet-stream", filename="report.dat")
     return m.as_bytes(policy=email.policy.SMTP)  # CRLF line endings
 
 
@@ -124,7 +136,8 @@ def cmd_smtp_auth(host, user, password, port="587"):
 
 
 def cmd_smtp(host, frm, to, subject, kind="plain"):
-    s = smtplib.SMTP(host, 25, timeout=15)
+    # Long enough for a virus scan that times out (rspamd_clamav_timeout).
+    s = smtplib.SMTP(host, 25, timeout=60)
     s.ehlo("sender.sovtest")
     info = {"starttls": s.has_extn("starttls"), "auth": s.has_extn("auth")}
     s.starttls(context=ctx())

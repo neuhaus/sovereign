@@ -1,0 +1,55 @@
+---
+- name: Reload the ClamAV AppArmor profiles
+  ansible.builtin.shell:
+    cmd: >-
+      aa-enabled --quiet 2>/dev/null || exit 0;
+      apparmor_parser -r -T -W /etc/apparmor.d/usr.sbin.clamd /etc/apparmor.d/usr.bin.freshclam
+  changed_when: true
+
+# Handlers run in the order they are defined. A new socket setting needs
+# clamd stopped: systemd refuses to start a socket whose service runs.
+- name: Stop clamd for the socket change
+  ansible.builtin.systemd_service:
+    name: clamav-daemon.service
+    state: stopped
+  listen: ClamAV socket changed
+
+- name: Restart the clamd socket
+  ansible.builtin.systemd_service:
+    name: clamav-daemon.socket
+    state: restarted
+    daemon_reload: true
+  listen: ClamAV socket changed
+
+# clamconf parses the clamd.conf and freshclam.conf of a directory and
+# reports unknown options and bad values.
+- name: Check the ClamAV configuration
+  ansible.builtin.command:
+    argv: [clamconf, -n, -c, "{{ clamav_config_dir }}"]
+  register: clamav_clamconf
+  changed_when: false
+  failed_when: clamav_clamconf.rc != 0 or 'ERROR' in clamav_clamconf.stdout + clamav_clamconf.stderr
+  listen:
+    - ClamAV configuration changed
+    - ClamAV socket changed
+    - Restart freshclam
+
+- name: Restart clamd
+  ansible.builtin.systemd_service:
+    name: clamav-daemon.service
+    state: restarted
+    daemon_reload: true
+  listen:
+    - ClamAV configuration changed
+    - ClamAV socket changed
+
+- name: Restart freshclam
+  ansible.builtin.systemd_service:
+    name: clamav-freshclam
+    state: restarted
+    daemon_reload: true
+
+- name: Export the signature age
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/sovereign-clamav-metrics]
+  changed_when: true

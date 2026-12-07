@@ -15,8 +15,8 @@ rspamd_ratelimit_user_burst: 100
 rspamd_ratelimit_user_rate: "100 / 1h"
 
 # Attachments that are rejected outright (also inside archives and with double
-# extensions such as invoice.pdf.exe). ClamAV needs more RAM than small
-# servers have; this policy stops most mail-borne malware at no memory cost.
+# extensions such as invoice.pdf.exe), whatever ClamAV says about them: new
+# malware arrives before its signature does.
 rspamd_reject_extensions:
   - exe
   - scr
@@ -42,8 +42,13 @@ rspamd_reject_extensions:
   - dll
   - cpl
 
-# Optional ClamAV on another host ("host:3310"); empty = no virus scanning.
-rspamd_clamav_servers: ""
+# clamd's socket (clamav role).
+rspamd_clamav_socket: /run/clamav/clamd.ctl
+# A scan may take this long. Rspamd gives up on a whole message after
+# rspamd_task_timeout, and a scan still running then would count as clean,
+# so that one stays above.
+rspamd_clamav_timeout: 20
+rspamd_task_timeout: 30
 
 # Redis (Bayes statistics, rate limits). Memory cap for small servers.
 rspamd_redis_maxmemory: 256mb

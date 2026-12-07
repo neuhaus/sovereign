@@ -1,0 +1,19 @@
+# {{ ansible_managed }}
+# clamd scans what Rspamd sends over the socket (INSTREAM); it never opens
+# mail files itself. systemd creates the socket (clamav-daemon.socket) and
+# starts clamd as the clamav user, so there is no User line.
+LocalSocket {{ clamav_socket }}
+Foreground yes
+LogSyslog yes
+LogFacility LOG_MAIL
+ExtendedDetectionInfo yes
+
+DatabaseDirectory /var/lib/clamav
+TemporaryDirectory /tmp
+
+# Two copies of the signatures while an update loads; see docs/ROLES.md.
+ConcurrentDatabaseReload yes
+# freshclam tells clamd about new signatures (NotifyClamd); this is a fallback.
+SelfCheck 3600
+
+StreamMaxLength {{ clamav_stream_max_length }}

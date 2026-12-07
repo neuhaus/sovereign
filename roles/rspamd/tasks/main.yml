@@ -86,6 +86,8 @@
     mode: "0644"
   loop:
     - {src: redis.conf, dest: redis.conf}
+    - {src: force_actions.conf, dest: force_actions.conf}
+    - {src: options.inc, dest: options.inc}
     - {src: milter_headers.conf, dest: milter_headers.conf}
     - {src: dkim_signing.conf, dest: dkim_signing.conf}
     # ARC signing uses the same keys and settings as DKIM signing.

@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+# Added to the package's AppArmor profile, which only allows Debian's
+# configuration files: Sovereign's are in {{ clamav_config_dir }}.
+{{ clamav_config_dir }}/ r,
+{{ clamav_config_dir }}/*.conf r,

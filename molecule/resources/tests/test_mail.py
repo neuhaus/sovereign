@@ -63,7 +63,7 @@ def test_pebble_issuance_root_trusted(host):
 
 # Sandboxing of the services that handle untrusted input (rspamd, PHP-FPM).
 # That they still work is covered by the mail flow, spam and webmail tests.
-@pytest.mark.parametrize("unit", ["rspamd.service", "php*-fpm.service", "postfix.service", "nginx.service", "dovecot.service", "radicale.service", "postsrsd.service", "fail2ban.service"])
+@pytest.mark.parametrize("unit", ["rspamd.service", "php*-fpm.service", "postfix.service", "nginx.service", "dovecot.service", "radicale.service", "postsrsd.service", "fail2ban.service", "clamav-daemon.service", "clamav-freshclam.service"])
 def test_service_sandboxed(host, unit):
     name = host.check_output("systemctl list-units --type=service --all --no-legend --plain %s | cut -d' ' -f1", unit).split()[0]
     expected = {
@@ -106,6 +106,8 @@ OTHER_SERVICE = {
     # Not the mail queue: Debian let it write the whole spool.
     "postsrsd.service": ["/var/spool/postfix/active", "/var/spool/postfix/deferred", "/var/spool/postfix/private", "/etc/roundcube"],
     "fail2ban.service": ["/var/lib/rspamd", "/var/lib/php/sessions", "/var/spool/postfix", "/etc/roundcube"],
+    "clamav-daemon.service": ["/var/lib/rspamd", "/var/lib/php/sessions", "/var/spool/postfix", "/etc/roundcube", "/etc/rspamd"],
+    "clamav-freshclam.service": ["/var/lib/rspamd", "/var/lib/php/sessions", "/var/spool/postfix", "/etc/roundcube", "/etc/rspamd"],
 }
 # What a service legitimately reads: Postfix the mail database and its TLS keys.
 NEEDED = {"postfix.service": ["/var/lib/sovereign", "/etc/letsencrypt"], "nginx.service": ["/etc/nginx", "/etc/letsencrypt"],
@@ -113,10 +115,12 @@ NEEDED = {"postfix.service": ["/var/lib/sovereign", "/etc/letsencrypt"], "nginx.
     "radicale.service": ["/var/lib/radicale"],
     "postsrsd.service": ["/etc/postsrsd.secret"],
     "fail2ban.service": [],
+    "clamav-daemon.service": [],
+    "clamav-freshclam.service": [],
 }
 
 
-@pytest.mark.parametrize("unit", ["rspamd.service", "php*-fpm.service", "postfix.service", "nginx.service", "dovecot.service", "radicale.service", "postsrsd.service", "fail2ban.service"])
+@pytest.mark.parametrize("unit", ["rspamd.service", "php*-fpm.service", "postfix.service", "nginx.service", "dovecot.service", "radicale.service", "postsrsd.service", "fail2ban.service", "clamav-daemon.service", "clamav-freshclam.service"])
 def test_service_cannot_see_secrets(host, sovtest_vars, unit):
     # Inside the service's mount namespace each path is either gone (the
     # empty /var) or an empty node with mode 0, so even its root master sees
@@ -136,6 +140,17 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
     must = {"/var/vmail", "/var/lib/radicale"} | (set() if without_restic(sovtest_vars) else {"/etc/restic"})
     must -= set(NEEDED.get(unit, []))
     assert must <= set(checked), checked
+
+
+@pytest.mark.parametrize("unit", ["clamav-daemon", "clamav-freshclam"])
+def test_clamav_runs_unprivileged(host, unit):
+    # As clamav from the start, with no capabilities; clamd without a network.
+    props = sandbox_props(host, unit, ["User", "CapabilityBoundingSet", "PrivateNetwork", "RestrictAddressFamilies", "MemoryDenyWriteExecute"])
+    assert props["User"] == "clamav" and props["CapabilityBoundingSet"] == "", props
+    pid = host.check_output("systemctl show -p MainPID --value %s", unit)
+    assert host.check_output("ps -o user= -p %s", pid) == "clamav"
+    if unit == "clamav-daemon":
+        assert props.get("PrivateNetwork", "yes") == "yes" and props["RestrictAddressFamilies"] == "AF_UNIX", props
 
 
 def test_postfix_capabilities(host):

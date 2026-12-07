@@ -2,7 +2,7 @@
 #
 # Load them in your Prometheus (rule_files), which scrapes the server's node
 # exporter on port 9100 (only from monitoring_sources). Thresholds are
-# starting points for about 2 GB of RAM and a small number of users; adjust
+# starting points for about 4 GB of RAM and a small number of users; adjust
 # them in your copy. Checked with `promtool check rules` and unit-tested in
 # alerts.test.yml.
 ---
@@ -189,6 +189,25 @@ groups:
         annotations:
           summary: "{{ $labels.instance }}: TLSA records not checked for over 2 days"
           description: "journalctl -u sovereign-dane-check; the check runs daily."
+
+      # --- Virus scanner --------------------------------------------------
+      # 0 (clamd didn't answer) counts as old; "for" lets a reload pass.
+      - alert: SovereignVirusSignaturesOld
+        expr: time() - sovereign_clamav_signatures_timestamp_seconds > 2 * 86400
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: virus signatures older than 2 days, or clamd not answering"
+          description: "journalctl -u clamav-freshclam -u clamav-daemon; new malware gets through until the signatures are current."
+
+      - alert: SovereignVirusSignaturesNotChecked
+        expr: time() - sovereign_clamav_check_last_run_timestamp_seconds > 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: virus signatures not checked for over a day"
+          description: "journalctl -u sovereign-clamav-metrics; the check runs hourly."
 
       # --- Security support -----------------------------------------------
       - alert: SovereignPackagesWithoutSecuritySupport

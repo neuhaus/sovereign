@@ -1,0 +1,195 @@
+---
+# Nothing starts during the installation (policy-rc.d): Debian's freshclam
+# would download the signatures with Debian's settings before ours are in
+# place, as root.
+- name: Install ClamAV
+  ansible.builtin.apt:
+    name:
+      - clamav-daemon
+      - clamav-freshclam
+      # Client for clamd: the readiness check below and the metrics job.
+      - clamdscan
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    policy_rc_d: 101
+
+# The packages' AppArmor profiles (enforce mode) let clamd and freshclam read
+# only Debian's configuration files. The local/ files are the admin's
+# additions, not conffiles.
+- name: Let AppArmor allow Sovereign's configuration files
+  ansible.builtin.template:
+    src: apparmor-local.j2
+    dest: "/etc/apparmor.d/local/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - usr.sbin.clamd
+    - usr.bin.freshclam
+  notify: Reload the ClamAV AppArmor profiles
+
+# Now, before anything else is notified: the first download below needs it.
+- name: Apply the AppArmor additions
+  ansible.builtin.meta: flush_handlers
+
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: "{{ clamav_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure clamd
+  ansible.builtin.template:
+    src: clamd.conf.j2
+    dest: "{{ clamav_config_dir }}/clamd.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: ClamAV configuration changed
+
+- name: Configure freshclam
+  ansible.builtin.template:
+    src: freshclam.conf.j2
+    dest: "{{ clamav_config_dir }}/freshclam.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart freshclam
+
+- name: Create the drop-in directories
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - clamav-daemon.service
+    - clamav-daemon.socket
+    - clamav-freshclam.service
+
+- name: Sandbox clamd
+  ansible.builtin.template:
+    src: clamd-hardening.conf.j2
+    dest: /etc/systemd/system/clamav-daemon.service.d/sovereign-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: ClamAV configuration changed
+
+- name: Limit the clamd socket to Rspamd
+  ansible.builtin.template:
+    src: clamd-socket.conf.j2
+    dest: /etc/systemd/system/clamav-daemon.socket.d/sovereign.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: ClamAV socket changed
+
+- name: Sandbox freshclam
+  ansible.builtin.template:
+    src: freshclam-hardening.conf.j2
+    dest: /etc/systemd/system/clamav-freshclam.service.d/sovereign-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart freshclam
+
+# Scanning files on access and the once-a-day updater instead of the daemon:
+# both off (Debian doesn't enable them either; this keeps it so).
+- name: Disable the units Sovereign doesn't use
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    daemon_reload: true
+  loop:
+    - clamav-clamonacc.service
+    - clamav-freshclam-once.timer
+    - clamav-freshclam-once.service
+
+- name: Look for the signatures
+  ansible.builtin.find:
+    paths: /var/lib/clamav
+    patterns: ["main.c?d", "daily.c?d", "bytecode.c?d"]
+  register: clamav_signatures
+
+# clamd starts only once they are there (a condition in Debian's units).
+# About 250 MB; freshclam's daemon would do it as well, but in the background.
+- name: Download the signatures
+  when: clamav_signatures.matched < 3
+  block:
+    - name: Stop freshclam
+      ansible.builtin.systemd_service:
+        name: clamav-freshclam
+        state: stopped
+
+    - name: Run freshclam once
+      ansible.builtin.command:
+        argv: [runuser, -u, clamav, --, freshclam, "--config-file={{ clamav_config_dir }}/freshclam.conf"]
+      register: clamav_first_download
+      until: clamav_first_download.rc == 0
+      retries: 3
+      delay: 30
+      changed_when: true
+
+- name: Enable freshclam
+  ansible.builtin.systemd_service:
+    name: clamav-freshclam
+    state: started
+    enabled: true
+    daemon_reload: true
+
+# Started after the handlers: a changed configuration would otherwise load
+# the signatures twice on the first run.
+- name: Enable clamd and its socket
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+  loop:
+    - clamav-daemon.socket
+    - clamav-daemon.service
+
+- name: Apply the ClamAV configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Start clamd and its socket
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+  loop:
+    - clamav-daemon.socket
+    - clamav-daemon.service
+
+# Loading the signatures takes up to a minute; until then Rspamd's scans
+# fail and Postfix defers mail.
+- name: Wait for clamd
+  ansible.builtin.command:
+    argv: [timeout, "10", clamdscan, "--config-file={{ clamav_config_dir }}/clamd.conf", --ping, "1"]
+  register: clamav_ping
+  until: clamav_ping.rc == 0
+  retries: 60
+  delay: 5
+  changed_when: false
+
+- name: Create the metrics directory
+  ansible.builtin.file:
+    path: "{{ clamav_metrics_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the signature age check
+  ansible.builtin.template:
+    src: sovereign-clamav-metrics.j2
+    dest: /usr/local/sbin/sovereign-clamav-metrics
+    owner: root
+    group: root
+    mode: "0755"
+  # The timer runs hourly; check once now, so the metric exists from the start.
+  notify: Export the signature age

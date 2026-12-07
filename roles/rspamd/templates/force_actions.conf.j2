@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# A scan that fails (clamd down, reloading too slowly, overloaded) defers the
+# message: Postfix answers 4xx, and the sender tries again later. Without
+# this, Rspamd would let it through unscanned.
+rules {
+  SOVEREIGN_VIRUS_SCAN_FAILED {
+    action = "soft reject";
+    expression = "CLAM_VIRUS_FAIL";
+    message = "Virus scan failed, please try again later";
+  }
+}

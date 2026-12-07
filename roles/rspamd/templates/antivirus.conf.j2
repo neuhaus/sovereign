@@ -1,11 +1,14 @@
 # {{ ansible_managed }}
-{% if rspamd_clamav_servers %}
-# ClamAV on another host.
+# ClamAV on this server (clamav role). Every attachment is scanned on its
+# own; text and image parts are not (Rspamd's defaults).
 clamav {
   type = "clamav";
-  servers = "{{ rspamd_clamav_servers }}";
+  servers = "{{ rspamd_clamav_socket }}";
+  symbol = "CLAM_VIRUS";
   action = "reject";
   scan_mime_parts = true;
+  timeout = {{ rspamd_clamav_timeout }};
+  # A retry would wait as long again and run past the task timeout.
+  retransmits = 0;
   log_clean = false;
 }
-{% endif %}

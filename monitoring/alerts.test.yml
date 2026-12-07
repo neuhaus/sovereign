@@ -218,3 +218,37 @@ tests:
             exp_annotations:
               summary: "mail: 2 changed files (unowned_in_usr)"
               description: "The postmaster got the list. Not changed by you or the playbook? See docs/ADMINISTRATION.md."
+
+  # Old signatures alert after 2 hours; current ones and a check that
+  # runs never do. A check that stopped alerts after a day.
+  - interval: 1m
+    input_series:
+      - series: 'sovereign_clamav_signatures_timestamp_seconds{instance="mail"}'
+        values: '0x3100'
+      - series: 'sovereign_clamav_signatures_timestamp_seconds{instance="fresh"}'
+        values: '0+60x3100'
+      - series: 'sovereign_clamav_check_last_run_timestamp_seconds{instance="mail"}'
+        values: '0x3100'
+      - series: 'sovereign_clamav_check_last_run_timestamp_seconds{instance="fresh"}'
+        values: '0+60x3100'
+    alert_rule_test:
+      - eval_time: 49h
+        alertname: SovereignVirusSignaturesOld
+        exp_alerts: []
+      - eval_time: 51h
+        alertname: SovereignVirusSignaturesOld
+        exp_alerts:
+          - exp_labels: {instance: mail, severity: warning}
+            exp_annotations:
+              summary: "mail: virus signatures older than 2 days, or clamd not answering"
+              description: "journalctl -u clamav-freshclam -u clamav-daemon; new malware gets through until the signatures are current."
+      - eval_time: 23h
+        alertname: SovereignVirusSignaturesNotChecked
+        exp_alerts: []
+      - eval_time: 25h
+        alertname: SovereignVirusSignaturesNotChecked
+        exp_alerts:
+          - exp_labels: {instance: mail, severity: warning}
+            exp_annotations:
+              summary: "mail: virus signatures not checked for over a day"
+              description: "journalctl -u sovereign-clamav-metrics; the check runs hourly."

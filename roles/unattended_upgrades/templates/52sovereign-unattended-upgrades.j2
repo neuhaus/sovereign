@@ -21,4 +21,8 @@ Unattended-Upgrade::MailReport "{{ unattended_upgrades_mail_report }}";
 // (openssh-server, postsrsd).
 // Backports are pinned below stable, so nothing else is pulled from there.
 Unattended-Upgrade::Origins-Pattern:: "origin=Debian Backports,codename=${distro_codename}-backports,label=Debian Backports";
+// stable-updates: Debian ships new ClamAV versions there rather than through
+// the security archive, and ClamAV's mirrors stop serving signatures to
+// versions past their end of life.
+Unattended-Upgrade::Origins-Pattern:: "origin=Debian,codename=${distro_codename}-updates,label=Debian";
 {% endif %}

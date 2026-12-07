@@ -8,7 +8,7 @@
 
 Transform the legacy [Sovereign](https://github.com/sovereign/sovereign) mail/cloud stack into a highly secure, bare-metal, low-maintenance email server targeting Debian 13 (Trixie) and Debian Testing (Forky). The new architecture relies on official Debian packages (including `trixie-backports` where a release gap would otherwise force two configurations), modern Ansible collections, native systemd integration, and a self-contained CI pipeline on GitHub Actions that needs nothing beyond the stock Ubuntu runner plus incus.
 
-Target hardware: a small server with about 2 GB RAM. Defaults are chosen to fit (no ClamAV, one FTS indexer process, capped Redis memory).
+Target hardware: a small server with about 4 GB RAM (see [ROLES.md](ROLES.md#clamav)).
 
 ## Guiding Principles
 
@@ -119,7 +119,7 @@ Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2
 - **Rspamd** (Debian packages as they are: 3.12 on Debian 13, 4.1 on Testing; no backport exists, one configuration works for both) handles spam filtering, DKIM, ARC, SPF and DMARC, as Postfix milter (mail is deferred while Rspamd is down).
 - **DKIM/ARC signing** with one 3072-bit RSA key per mail domain; the TXT record to publish is stored next to the key.
 - **Outbound rate limiting:** ratelimit module restricts outgoing mail volume per authenticated user.
-- **Attachment policy instead of ClamAV** (ClamAV needs about 1-1.5 GB RAM): executables and scripts are rejected, also inside archives and with double extensions. ClamAV on another host can be configured optionally.
+- **ClamAV** scans attachments through Rspamd, plus an **attachment policy** for executables and scripts (see [ROLES.md](ROLES.md#clamav)).
 - Dovecot **IMAPSieve** pipes mails moved to/from "Junk" into Rspamd for global Bayes learning (Redis, memory-capped).
 - The Rspamd web UI is reachable from localhost only (SSH tunnel); Debian's default controller password is replaced.
 
@@ -375,8 +375,8 @@ Today the mail domains' records live with the owner's DNS provider, and the valu
 | Roundcube database | own SQLite file |
 | App-Specific Passwords | 8-character id prefix + secret, selected by prefix (Dovecot 2.4: one row per passdb lookup) |
 | Password hashes | Argon2id only |
-| Target hardware | about 2 GB RAM; Argon2id with Dovecot's defaults (64 MiB), one FTS indexer |
-| Antivirus | no local ClamAV; Rspamd attachment policy, optional remote ClamAV |
+| Target hardware | about 4 GB RAM |
+| Antivirus | local ClamAV and an attachment policy |
 | Rspamd version | Debian packages as they are (3.12 / 4.1), one configuration |
 | postsrsd | 2.x, from `trixie-backports` on Debian 13 |
 | OpenSSH | >= 10.6, from `trixie-backports` on Debian 13 |

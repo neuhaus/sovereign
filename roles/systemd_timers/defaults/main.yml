@@ -22,6 +22,7 @@ systemd_timers_all_jobs: >-
      + (postfix_timer_jobs | default([]))
      + (certbot_timer_jobs | default([]))
      + (integrity_timer_jobs | default([]))
+     + (clamav_timer_jobs | default([]))
      + (migration_timer_jobs | default([])) }}
 
 # Jobs with a schedule; the others get a service only.

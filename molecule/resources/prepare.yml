@@ -82,6 +82,56 @@
         enabled: true
         daemon_reload: true
 
+    # A ClamAV signature mirror for mail and recovery (clamav_private_mirror):
+    # one download from ClamAV's CDN per test run instead of one per instance.
+    # Nothing starts during the installation; freshclam runs once.
+    - name: Install freshclam
+      ansible.builtin.apt:
+        name: clamav-freshclam
+        state: present
+        policy_rc_d: 101
+
+    - name: Keep freshclam's daemon off
+      ansible.builtin.systemd_service:
+        name: clamav-freshclam
+        state: stopped
+        enabled: false
+
+    - name: Download the ClamAV signatures for the mirror
+      ansible.builtin.command:
+        argv: [freshclam, --foreground]
+        creates: /var/lib/clamav/daily.cvd
+      register: sovtest_freshclam
+      until: sovtest_freshclam.rc == 0
+      retries: 3
+      delay: 30
+
+    - name: Install the signature mirror unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/sovtest-clamav-mirror.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=ClamAV signature mirror for the tests
+          Wants=network-online.target
+          After=network-online.target
+          [Service]
+          Restart=on-failure
+          RestartSec=2
+          DynamicUser=yes
+          ExecStart=/usr/bin/python3 -m http.server --bind {{ sovtest_ips.dns }} --directory /var/lib/clamav 8080
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Start the signature mirror
+      ansible.builtin.systemd_service:
+        name: sovtest-clamav-mirror
+        state: started
+        enabled: true
+        daemon_reload: true
+
     # The SMTP sink's certificate for the DANE tests: self-signed, so that only a
     # matching TLSA record can make Postfix trust it.
     - name: Create the sink's directory
