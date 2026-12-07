@@ -74,6 +74,11 @@ def test_no_backup_timers(host, trigger):
         assert host.file("/etc/systemd/system/%s.service" % service).exists, service
 
 
+def test_account_has_no_password_but_is_not_locked(host, trigger):
+    # "!" would lock it, and sshd may refuse locked accounts.
+    assert host.check_output("getent shadow backup-trigger | cut -d: -f2") == "*"
+
+
 def test_keys_cannot_be_changed_by_the_user(host, trigger):
     for path in ("/var/lib/backup-trigger", "/var/lib/backup-trigger/.ssh", "/var/lib/backup-trigger/.ssh/authorized_keys"):
         assert host.file(path).user == "root", path

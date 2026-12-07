@@ -23,11 +23,11 @@ Entries no longer listed are removed, and manual changes in the mail database ar
 
 `file` replaces every plaintext `password:` with its hash in place, Argon2id under `mail_mailboxes` (with `app_passwords`) and SHA-512 crypt under `roundcube_basic_auth_users`, and leaves hashes, `{{ ... }}` references and `CHANGE_ME` as they are. Prefixed names such as `vault_mail_mailboxes` count too. It writes nothing if a password is shorter than 12 characters.
 
-To keep the plaintext passwords, give it a second file: the first keeps them, the second gets the hashes. Keep the first outside `group_vars/`, where Ansible would load it:
+To keep the plaintext passwords, give it a second file: the first keeps them, the second gets the sections with passwords, hashed. Keep the first outside `group_vars/`, where Ansible would load it, and encrypt it with Ansible Vault:
 
-    tools/hash-password file passwords.yml inventory/group_vars/mailservers/vault.yml
+    tools/hash-password file passwords.yml inventory/group_vars/mailservers/accounts.yml
 
-Run it again after every change to `passwords.yml`. A password whose hash in the copy still matches keeps it, because a new hash replaces the password on the server, also one the user changed in the webmail; the output says which ones got a new hash. Files encrypted with Ansible Vault are read and written encrypted, with one vault password (`ANSIBLE_VAULT_PASSWORD_FILE`, or it asks); the copy is encrypted if either file is.
+Run it again after every change to `passwords.yml`. A password whose hash in the copy still matches keeps it, because a new hash replaces the password on the server, also one the user changed in the webmail; the output says which ones got a new hash. Other settings in `passwords.yml` are not copied; keep them in the inventory as usual. If `passwords.yml` is encrypted, the copy is plain YAML with only the hashes encrypted (`password: !vault |`): Ansible masks every value of an encrypted file wherever it appears in its output, so an encrypted file with names and addresses would blank out those words throughout the log.
 
 Removing or disabling a mailbox ends its login and its mail delivery, and the playbook disconnects its open sessions, including webmail sessions (Roundcube logs in to IMAP for each request). **A removed mailbox's mail stays on disk** in `/var/vmail/<domain>/<user>`, and in the backups until retention removes it; delete the directory if the mail should go.
 

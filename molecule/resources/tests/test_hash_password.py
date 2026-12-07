@@ -155,18 +155,43 @@ def test_file_unchanged_when_a_password_is_refused(host, tool):
         host.run("rm -f /tmp/sovtest-inventory.yml")
 
 
-def test_vault_files_stay_encrypted(host, tool):
-    vault = "ANSIBLE_VAULT_PASSWORD_FILE=/tmp/sovtest-vault-pw "
-    host.check_output("printf '%%s' %s > /tmp/sovtest-plain.yml && echo sovtest > /tmp/sovtest-vault-pw", INVENTORY)
+VAULT = "ANSIBLE_VAULT_PASSWORD_FILE=/tmp/sovtest-vault-pw "
+CHECK = """\
+- hosts: localhost
+  gather_facts: false
+  tasks:
+    - ansible.builtin.debug:
+        msg: "{{ vault_mail_mailboxes[0].password[:10] }} {{ vault_roundcube_basic_auth_users[0].name }} doesn't *****"
+"""
+
+
+def test_encrypted_source_gives_encrypted_values(host, tool):
+    # Ansible masks every value of an encrypted file wherever it appears in
+    # its output: the copy encrypts only the hashes, and leaves out settings
+    # that are not passwords, which could be secrets.
+    source = INVENTORY + "vault_restic_password: not-for-the-copy\n"
+    host.check_output(
+        "printf '%%s' %s > /tmp/sovtest-plain.yml && printf '%%s' %s > /tmp/sovtest-check.yml && echo sovtest > /tmp/sovtest-vault-pw",
+        source, CHECK,
+    )
     try:
-        host.check_output(vault + "ansible-vault encrypt /tmp/sovtest-plain.yml")
-        result = host.run(vault + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
-        assert result.rc == 0 and "(encrypted)" in result.stdout, result.stdout + result.stderr
-        assert host.file("/tmp/sovtest-copy.yml").content_string.startswith("$ANSIBLE_VAULT")
-        copy = host.check_output(vault + "ansible-vault view /tmp/sovtest-copy.yml")
-        assert "{ARGON2ID}" in copy and "correct horse" not in copy
+        host.check_output(VAULT + "ansible-vault encrypt /tmp/sovtest-plain.yml")
+        result = host.run(VAULT + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert result.rc == 0 and "(values encrypted)" in result.stdout, result.stdout + result.stderr
+        assert "not copied, keep it in another file: vault_restic_password" in result.stdout
+        copy = host.file("/tmp/sovtest-copy.yml").content_string
+        assert copy.startswith("---") and "password: !vault |" in copy
+        assert "not-for-the-copy" not in copy and "restic" not in copy
+        assert "address: a@example.org" in copy and "{ARGON2ID}" not in copy
+        # Stable: unchanged passwords keep their encrypted lines.
+        host.check_output(VAULT + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert host.file("/tmp/sovtest-copy.yml").content_string == copy
+        output = host.check_output(
+            VAULT + "ANSIBLE_FORCE_COLOR=0 ansible-playbook -i localhost, -c local -e @/tmp/sovtest-copy.yml /tmp/sovtest-check.yml"
+        )
+        assert "{ARGON2ID} family doesn't *****" in output, output
         host.check_output("echo wrong > /tmp/sovtest-vault-pw")
-        result = host.run(vault + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        result = host.run(VAULT + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
         assert result.rc != 0 and "wrong vault password" in result.stderr, result.stderr
     finally:
-        host.run("rm -f /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml /tmp/sovtest-vault-pw")
+        host.run("rm -f /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml /tmp/sovtest-check.yml /tmp/sovtest-vault-pw")

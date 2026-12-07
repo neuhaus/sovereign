@@ -123,12 +123,24 @@
       ansible.builtin.user:
         name: "{{ restic_trigger_user }}"
         system: true
-        # A shell runs the forced command; "*" is no password, but unlike
-        # "!" not a locked account, which sshd may refuse.
+        # A shell runs the forced command.
         shell: /bin/sh
-        password: "*"
         home: /var/lib/{{ restic_trigger_user }}
         create_home: false
+
+    - name: Read its password field
+      ansible.builtin.getent:
+        database: shadow
+        key: "{{ restic_trigger_user }}"
+
+    # "*" is no password, but unlike useradd's "!" not a locked account, which
+    # sshd may refuse. Not with the user module's password option: Ansible
+    # would take "*" for a secret and mask every asterisk in its output.
+    - name: Give it no password without locking it
+      ansible.builtin.command:
+        argv: [usermod, --password, "*", "{{ restic_trigger_user }}"]
+      changed_when: true
+      when: ansible_facts['getent_shadow'][restic_trigger_user][0] != '*'
 
     # Owned by root, so that the user cannot change its own keys.
     - name: Create the directories for its keys
