@@ -169,7 +169,8 @@
 
 # The firewall (nftables role) and fail2ban's sshd jail use the ports sshd
 # actually listens on, whatever the server was set up with: sshd -T lists
-# each address and port (ListenAddress x Port), and a cloud image may start
+# each address and port (ListenAddress x Port; OpenSSH 10 writes the
+# keywords capitalised), and a cloud image may start
 # sshd through ssh.socket instead.
 - name: Check whether ssh.socket is active
   ansible.builtin.command:
@@ -190,7 +191,7 @@
 - name: Record the SSH ports
   vars:
     openssh_sshd_ports: >-
-      {{ openssh_effective.stdout_lines | select('match', '^listenaddress ')
+      {{ openssh_effective.stdout_lines | map('lower') | select('match', '^listenaddress ')
          | map('regex_replace', '^.*:', '') | map('int') | list }}
     openssh_socket_ports: >-
       {{ openssh_socket_listen.stdout_lines | default([]) | select('match', '.*:[0-9]+ [(]Stream[)]$')
