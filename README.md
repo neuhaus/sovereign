@@ -105,7 +105,7 @@ Network ports
 
 | Port | Service |
 |---|---|
-| TCP 22 | SSH (keys only) |
+| TCP 22 | SSH (keys only), or whichever ports sshd already uses |
 | TCP 25 | SMTP between servers |
 | TCP 80 | ACME challenges, redirect to HTTPS |
 | TCP 143 | IMAP with STARTTLS |

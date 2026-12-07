@@ -1,0 +1,17 @@
+---
+# Run by test_openssh.py after it moves sshd's port: the roles that read
+# and use it.
+- name: Apply the roles that follow the SSH port
+  hosts: mailservers
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Apply the openssh role
+      ansible.builtin.import_role:
+        name: openssh
+    - name: Apply the nftables role
+      ansible.builtin.import_role:
+        name: nftables
+    - name: Apply the fail2ban role
+      ansible.builtin.import_role:
+        name: fail2ban

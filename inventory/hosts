@@ -1,4 +1,5 @@
 [mailservers]
 # Put your server's address below. Ansible connects as the `deploy` user, which
-# needs passwordless sudo. Add `ansible_port=<port>` if SSH listens elsewhere.
+# needs passwordless sudo. Add `ansible_port=<port>` if SSH listens elsewhere;
+# the firewall opens the ports sshd uses.
 host.example.net ansible_user=deploy

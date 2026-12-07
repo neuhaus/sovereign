@@ -4,7 +4,7 @@ import pathlib
 
 import pytest
 
-from conftest import run_playbook
+from conftest import probe, run_playbook
 
 testinfra_hosts = ["mail"]
 
@@ -147,3 +147,19 @@ def test_refuses_without_a_valid_key(host):
         assert "valid keys" in output, output
     finally:
         host.run("userdel -r sshtest")
+
+
+def test_firewall_and_fail2ban_follow_the_ssh_port(host, dns, mail_ip):
+    # The tests reach mail through incus, not SSH, so sshd's port can move.
+    dropin = "/etc/ssh/sshd_config.d/50-sovtest-port.conf"
+    playbook = TESTS / "ssh_port_run.yml"
+    host.check_output("printf 'Port 22\\nPort 2222\\n' > %s && systemctl restart ssh", dropin)
+    try:
+        run_playbook(host, playbook, {})
+        assert probe(dns, mail_ip, 2222) == "open"
+        assert "2222" in host.check_output("fail2ban-client get sshd action nftables port")
+    finally:
+        host.run("rm -f %s && systemctl restart ssh", dropin)
+        run_playbook(host, playbook, {})
+    assert probe(dns, mail_ip, 2222) == "timeout"
+    assert probe(dns, mail_ip, 22) == "open"

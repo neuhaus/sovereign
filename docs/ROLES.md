@@ -24,6 +24,8 @@ nginx logs to `/var/log/nginx/sovereign/` with its own rule (daily, 30 days, com
 
 ## openssh
 
+**Ports:** the role doesn't set one. It records the ports sshd listens on (`sshd -T`, and `ssh.socket` where a cloud image starts sshd that way) for the firewall and fail2ban's `sshd` jail, so a server on another port stays reachable and its jail bans the right one. Ansible's own port is `ansible_port` in the inventory, which can differ, e.g. behind NAT.
+
 OpenSSH 10.6 or newer (`openssh_min_version`): on Debian 13 from `trixie-backports`, as Debian 13 itself ships 10.0. The role upgrades the openssh-server already installed and stops if the version is still lower afterwards.
 
 Algorithms are OpenSSH's defaults, minus some MACs: HMAC-SHA-1 (BSI TR-02102-4 dropped it in 2020), UMAC-64 (a 64-bit tag is below BSI's 120-bit level) and every MAC without ETM. RSA keys need at least 3072 bits (`openssh_required_rsa_size`); the role stops first if the login user would be left without an accepted key. OpenSSH 10's defaults deviate from TR-02102-4 2026-01 on purpose: the post-quantum hybrid `mlkem768x25519` key exchange, ChaCha20-Poly1305, UMAC and Ed25519 keys aren't on BSI's list. Of BSI's planned hybrids, OpenSSH has `mlkem768nistp256` (not enabled by default, and on P-256) but not `mlkem1024nistp384`.

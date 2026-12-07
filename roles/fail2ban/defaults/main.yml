@@ -21,6 +21,8 @@ fail2ban_jails:
     # sshd >= 9.8 logs authentication failures from the sshd-session process,
     # which runs inside ssh.service.
     journalmatch: _SYSTEMD_UNIT=ssh.service + _COMM=sshd + _COMM=sshd-session
+    # The ports sshd uses (openssh role); jail.conf's default is 22 only.
+    port: "{{ openssh_ports | default([22]) | join(',') }}"
   # SMTP AUTH failures (submission); jail.conf defines the filter and ports.
   postfix-sasl: {}
   # Other SMTP rejections (unknown recipients, refused senders). Other mail

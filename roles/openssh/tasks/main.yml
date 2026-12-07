@@ -166,3 +166,40 @@
       sshd still allows password logins. Another file in /etc/ssh/sshd_config.d/
       that sorts before 00-sovereign.conf, or sshd_config itself, sets it.
     quiet: true
+
+# The firewall (nftables role) and fail2ban's sshd jail use the ports sshd
+# actually listens on, whatever the server was set up with: sshd -T lists
+# each address and port (ListenAddress x Port), and a cloud image may start
+# sshd through ssh.socket instead.
+- name: Check whether ssh.socket is active
+  ansible.builtin.command:
+    argv: [systemctl, is-active, ssh.socket]
+  register: openssh_socket_active
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the ports of ssh.socket
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=Listen, --value, ssh.socket]
+  register: openssh_socket_listen
+  changed_when: false
+  check_mode: false
+  when: openssh_socket_active.stdout == 'active'
+
+- name: Record the SSH ports
+  vars:
+    openssh_sshd_ports: >-
+      {{ openssh_effective.stdout_lines | select('match', '^listenaddress ')
+         | map('regex_replace', '^.*:', '') | map('int') | list }}
+    openssh_socket_ports: >-
+      {{ openssh_socket_listen.stdout_lines | default([]) | select('match', '.*:[0-9]+ [(]Stream[)]$')
+         | map('regex_replace', ' [(]Stream[)]$', '') | map('regex_replace', '^.*:', '') | map('int') | list }}
+  ansible.builtin.set_fact:
+    openssh_ports: "{{ (openssh_sshd_ports + openssh_socket_ports) | unique | sort }}"
+
+- name: Assert that sshd listens somewhere
+  ansible.builtin.assert:
+    that: openssh_ports | length > 0
+    fail_msg: "No SSH port found in sshd -T or ssh.socket; the firewall would lock you out."
+    quiet: true
