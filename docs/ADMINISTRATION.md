@@ -21,7 +21,13 @@ Entries no longer listed are removed, and manual changes in the mail database ar
     tools/hash-password app                # a new app password, its id and hash
     tools/hash-password file inventory/group_vars/mailservers.yml
 
-`file` replaces every plaintext `password:` with its hash in place, Argon2id under `mail_mailboxes` (with `app_passwords`) and SHA-512 crypt under `roundcube_basic_auth_users`, and leaves hashes, `{{ ... }}` references and `CHANGE_ME` as they are. Prefixed names such as `vault_mail_mailboxes` count too. It refuses a file encrypted with Ansible Vault: decrypt it, hash, encrypt it again. It changes nothing if a password is too short (12 characters for mailboxes, 20 for webmail logins).
+`file` replaces every plaintext `password:` with its hash in place, Argon2id under `mail_mailboxes` (with `app_passwords`) and SHA-512 crypt under `roundcube_basic_auth_users`, and leaves hashes, `{{ ... }}` references and `CHANGE_ME` as they are. Prefixed names such as `vault_mail_mailboxes` count too. It writes nothing if a password is too short (12 characters for mailboxes, 20 for webmail logins).
+
+To keep the plaintext passwords, give it a second file: the first keeps them, the second gets the hashes. Keep the first outside `group_vars/`, where Ansible would load it:
+
+    tools/hash-password file passwords.yml inventory/group_vars/mailservers/vault.yml
+
+Run it again after every change to `passwords.yml`. A password whose hash in the copy still matches keeps it, because a new hash replaces the password on the server, also one the user changed in the webmail; the output says which ones got a new hash. Files encrypted with Ansible Vault are read and written encrypted, with one vault password (`ANSIBLE_VAULT_PASSWORD_FILE`, or it asks); the copy is encrypted if either file is.
 
 Removing or disabling a mailbox ends its login and its mail delivery, and the playbook disconnects its open sessions, including webmail sessions (Roundcube logs in to IMAP for each request). **A removed mailbox's mail stays on disk** in `/var/vmail/<domain>/<user>`, and in the backups until retention removes it; delete the directory if the mail should go.
 

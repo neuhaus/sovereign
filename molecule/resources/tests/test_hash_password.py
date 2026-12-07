@@ -117,6 +117,32 @@ def test_file_hashes_plaintext_in_place(host, tool, mail):
         host.run("rm -f /tmp/sovtest-inventory.yml")
 
 
+def test_copy_keeps_hashes_that_still_match(host, tool, mail):
+    # A new hash would reset the password on the server, also one its user
+    # changed in the webmail: only changed passwords get one.
+    host.check_output("printf '%%s' %s > /tmp/sovtest-plain.yml", INVENTORY)
+    try:
+        result = tool("file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert result.rc == 0 and "3 new, 0 unchanged" in result.stdout, result.stdout + result.stderr
+        assert "correct horse battery" in host.file("/tmp/sovtest-plain.yml").content_string
+        assert host.file("/tmp/sovtest-copy.yml").mode == 0o600
+        first = host.file("/tmp/sovtest-copy.yml").content_string
+        assert "edit that file" in first.splitlines()[1]
+        assert "correct horse" not in first
+        result = tool("file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert "0 new, 3 unchanged" in result.stdout, result.stdout
+        assert host.file("/tmp/sovtest-copy.yml").content_string == first
+        host.check_output("sed -i 's/correct horse battery/a different mailbox pw/' /tmp/sovtest-plain.yml")
+        result = tool("file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert "line 4: Argon2id, new hash (replaces the password on the server)" in result.stdout, result.stdout
+        assert "1 new, 2 unchanged" in result.stdout, result.stdout
+        lines = host.file("/tmp/sovtest-copy.yml").content_string.splitlines()
+        assert dovecot_accepts(mail, lines[4].split('password: "')[1].split('"')[0], "a different mailbox pw")
+        assert lines[5:] == first.splitlines()[5:]
+    finally:
+        host.run("rm -f /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+
+
 def test_file_unchanged_when_a_password_is_refused(host, tool):
     host.check_output("printf '%%s' %s > /tmp/sovtest-inventory.yml", INVENTORY.replace("correct horse battery", "short"))
     try:
@@ -129,10 +155,18 @@ def test_file_unchanged_when_a_password_is_refused(host, tool):
         host.run("rm -f /tmp/sovtest-inventory.yml")
 
 
-def test_file_refuses_a_vault(host, tool):
-    host.check_output("printf '$ANSIBLE_VAULT;1.1;AES256\\n3031\\n' > /tmp/sovtest-vault.yml")
+def test_vault_files_stay_encrypted(host, tool):
+    vault = "ANSIBLE_VAULT_PASSWORD_FILE=/tmp/sovtest-vault-pw "
+    host.check_output("printf '%%s' %s > /tmp/sovtest-plain.yml && echo sovtest > /tmp/sovtest-vault-pw", INVENTORY)
     try:
-        result = tool("file /tmp/sovtest-vault.yml")
-        assert result.rc != 0 and "encrypted" in result.stderr
+        host.check_output(vault + "ansible-vault encrypt /tmp/sovtest-plain.yml")
+        result = host.run(vault + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert result.rc == 0 and "(encrypted)" in result.stdout, result.stdout + result.stderr
+        assert host.file("/tmp/sovtest-copy.yml").content_string.startswith("$ANSIBLE_VAULT")
+        copy = host.check_output(vault + "ansible-vault view /tmp/sovtest-copy.yml")
+        assert "{ARGON2ID}" in copy and "correct horse" not in copy
+        host.check_output("echo wrong > /tmp/sovtest-vault-pw")
+        result = host.run(vault + "python3 /tmp/hash-password file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert result.rc != 0 and "wrong vault password" in result.stderr, result.stderr
     finally:
-        host.run("rm -f /tmp/sovtest-vault.yml")
+        host.run("rm -f /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml /tmp/sovtest-vault-pw")
