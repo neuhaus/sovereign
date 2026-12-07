@@ -2,6 +2,11 @@
 # Sovereign's own configuration files; Debian's stay unused (docs/ROLES.md).
 clamav_config_dir: /etc/clamav/sovereign
 
+# Load a signature update next to the old copy, so that scanning never
+# pauses, at about twice clamd's memory for that moment. false for servers
+# below 4 GB: scans pause while an update loads (docs/ROLES.md#clamav).
+clamav_concurrent_reload: true
+
 # clamd's socket, created by systemd (clamav-daemon.socket). Only Rspamd's
 # user (and root) may connect: clamd scans whatever it is sent, and every
 # scan costs CPU and memory.

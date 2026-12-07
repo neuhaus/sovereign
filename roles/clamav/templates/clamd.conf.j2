@@ -11,8 +11,8 @@ ExtendedDetectionInfo yes
 DatabaseDirectory /var/lib/clamav
 TemporaryDirectory /tmp
 
-# Two copies of the signatures while an update loads; see docs/ROLES.md.
-ConcurrentDatabaseReload yes
+# yes: two copies of the signatures while an update loads; see docs/ROLES.md.
+ConcurrentDatabaseReload {{ 'yes' if clamav_concurrent_reload | bool else 'no' }}
 # freshclam tells clamd about new signatures (NotifyClamd); this is a fallback.
 SelfCheck 3600
 
