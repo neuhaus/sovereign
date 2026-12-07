@@ -94,7 +94,7 @@ def service_name(host, pattern):
 # role variables, so that a gap in the sandbox can't hide in both places.
 SECRETS = [
     "/var/vmail", "/var/lib/sovereign", "/var/lib/radicale", "/var/backups/sovereign", "/var/lib/redis",
-    "/etc/restic", "/etc/letsencrypt", "/etc/ssl/private", "/etc/dovecot", "/etc/postsrsd.secret", "/etc/nginx",
+    "/etc/restic", "/run/restic", "/etc/letsencrypt", "/etc/ssl/private", "/etc/dovecot", "/etc/postsrsd.secret", "/etc/nginx",
 ]
 OTHER_SERVICE = {
     "rspamd.service": ["/var/lib/php/sessions", "/var/lib/roundcube-sovereign", "/etc/roundcube"],
@@ -137,7 +137,7 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
         assert inside.rc == 0 and inside.stdout.splitlines() in ([], ["0"]), (path, inside.stdout[:200], inside.stderr)
         checked.append(path)
     # The ones that matter most must exist here, or the test proves nothing.
-    must = {"/var/vmail", "/var/lib/radicale"} | (set() if without_restic(sovtest_vars) else {"/etc/restic"})
+    must = {"/var/vmail", "/var/lib/radicale"} | (set() if without_restic(sovtest_vars) else {"/etc/restic", "/run/restic"})
     must -= set(NEEDED.get(unit, []))
     assert must <= set(checked), checked
 

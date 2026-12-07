@@ -30,6 +30,7 @@ clamav_inaccessible_paths:
   - /etc/ssl/private
   - /etc/dovecot
   - /etc/restic
+  - /run/restic
   - /etc/postsrsd.secret
   - /etc/nginx
   - /etc/radicale

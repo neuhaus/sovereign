@@ -4,7 +4,8 @@
 # Run through sudo by the backup host's key ({{ restic_trigger_user }}), while
 # its reverse tunnel to the repository is open:
 #
-#   ssh -o ExitOnForwardFailure=yes -R <listen>:<repository> {{ restic_trigger_user }}@<this server> run|check
+#   ssh -o ExitOnForwardFailure=yes -R <listen>:<repository> {{ restic_trigger_user }}@<this server> run|check{% if not restic_password %} < password-file{% endif %}
+
 #
 # with <listen> one of: {{ [restic_trigger_listen] | flatten | join(', ') }}
 #
@@ -31,6 +32,27 @@ if ! timeout 5 bash -c ': </dev/tcp/{{ address | regex_replace('^\\[(.*)\\]:', '
     echo "no tunnel to the repository on {{ address }}: connect with ssh -o ExitOnForwardFailure=yes -R {{ address }}:..." >&2
     exit 1
 fi
+
+{% endif %}
+{% if not restic_password %}
+# The repository password is not stored here: the backup host sends it on
+# standard input, and it stays in /run/restic (memory) while this command
+# runs. One command at a time, so that none removes another's password.
+exec 9>/run/restic/lock
+if ! flock --nonblock 9; then
+    echo "another backup command is running" >&2
+    exit 1
+fi
+password=""
+IFS= read -r -t 30 password || true
+if [ -z "$password" ]; then
+    echo "no password: send the repository password on standard input (ssh ... run < password-file)" >&2
+    exit 1
+fi
+trap 'rm -f /run/restic/password' EXIT
+trap 'exit 1' HUP INT TERM
+(umask 077 && printf '%s\n' "$password" > /run/restic/password)
+unset password
 
 {% endif %}
 # Only now is the repository reachable: create it on the first run.

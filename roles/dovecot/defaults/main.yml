@@ -91,6 +91,7 @@ dovecot_auth_worker_limit: 4
 dovecot_inaccessible_paths:
   - /etc/ssl/private
   - /etc/restic
+  - /run/restic
   - /etc/postsrsd.secret
   - /etc/roundcube
   - /etc/nginx

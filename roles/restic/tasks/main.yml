@@ -3,10 +3,23 @@
   ansible.builtin.assert:
     that:
       - restic_repository | length > 0
-      - restic_password | length > 0
-    fail_msg: Set restic_repository and restic_password (see roles/restic/defaults/main.yml).
+      - restic_password | length > 0 or restic_trigger_keys | length > 0
+    fail_msg: >-
+      Set restic_repository and restic_password, or restic_trigger_keys to have
+      the backup host send the password (see roles/restic/defaults/main.yml).
     quiet: true
   no_log: true
+
+# Without a stored password only the backup host can start restic.
+- name: Assert no backup timers without a stored password
+  ansible.builtin.assert:
+    that:
+      - restic_password | length > 0 or
+        (restic_backup_on_calendar ~ restic_check_on_calendar ~ restic_prune_on_calendar) == ''
+    fail_msg: >-
+      The backup host sends the password (restic_password is empty), so the
+      server cannot run restic on a timer: leave the restic_*_on_calendar values empty.
+    quiet: true
 
 - name: Assert valid trigger keys
   ansible.builtin.assert:
@@ -39,10 +52,23 @@
     mode: "{{ item.mode }}"
   loop:
     - {path: /etc/restic, mode: "0700"}
+    # The password the backup host sends, while its command runs.
+    - {path: /run/restic, mode: "0700"}
     - {path: /var/cache/restic, mode: "0700"}
     # Holds copies of the password hashes.
     - {path: "{{ restic_staging_dir }}", mode: "0700"}
     - {path: "{{ restic_metrics_dir }}", mode: "0755"}
+
+# /run is emptied at boot.
+- name: Recreate /run/restic at boot
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (Sovereign restic role).
+      d /run/restic 0700 root root -
+    dest: /etc/tmpfiles.d/sovereign-restic.conf
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Install the repository password
   ansible.builtin.copy:
@@ -52,6 +78,13 @@
     group: root
     mode: "0600"
   no_log: true
+  when: restic_password | length > 0
+
+- name: Remove the stored password, which the backup host sends
+  ansible.builtin.file:
+    path: /etc/restic/password
+    state: absent
+  when: restic_password | length == 0
 
 - name: Install the repository settings
   ansible.builtin.template:

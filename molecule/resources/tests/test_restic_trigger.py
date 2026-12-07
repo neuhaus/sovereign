@@ -45,15 +45,18 @@ def ssh(dns, sovtest_vars):
     return run
 
 
-@pytest.fixture(scope="module")
-def trigger(host, dns):
-    """Switch the mail instance to backups started by dns."""
-    settings = {
+def trigger_settings(dns):
+    return {
         "restic_repository": "rest:http://%s/trigger/" % LISTEN,
         "restic_prune_enabled": False,
         "restic_trigger_keys": [dns.check_output("cat %s.pub", KEY)],
     }
-    run_playbook(host, TESTS / "restic_run.yml", settings)
+
+
+@pytest.fixture(scope="module")
+def trigger(host, dns):
+    """Switch the mail instance to backups started by dns."""
+    run_playbook(host, TESTS / "restic_run.yml", trigger_settings(dns))
     try:
         yield
     finally:
@@ -121,6 +124,34 @@ def test_local_forwarding_refused(ssh, trigger):
     result = ssh(options="-W 127.0.0.1:25")
     assert result.rc != 0
     assert "SMTP" not in result.stdout
+
+
+def test_password_sent_by_the_backup_host(host, dns, ssh, trigger):
+    settings = trigger_settings(dns)
+    password = host.check_output("cat /etc/restic/password")
+    dns.check_output("umask 077; printf '%%s\\n' %s > /root/sovtest-pw; echo wrong > /root/sovtest-wrong-pw", password)
+    try:
+        output = run_playbook(
+            host, TESTS / "restic_run.yml", {**settings, "restic_password": "", "restic_check_on_calendar": "weekly"},
+            expect_failure=True,
+        )
+        assert "cannot run restic on a timer" in output, output
+        run_playbook(host, TESTS / "restic_run.yml", {**settings, "restic_password": ""})
+        assert not host.file("/etc/restic/password").exists
+        result = ssh("run < /dev/null")
+        assert result.rc != 0 and "no password" in result.stderr, result.stderr
+        result = ssh("check < /root/sovtest-wrong-pw")
+        assert result.rc != 0 and "cannot read the repository" in result.stderr, result.stderr
+        before = snapshots(dns)
+        result = ssh("run < /root/sovtest-pw")
+        assert result.rc == 0, result.stdout + result.stderr
+        assert len(snapshots(dns)) == len(before) + 1
+        # Only in memory, and only while the command ran.
+        assert not host.file("/run/restic/password").exists
+    finally:
+        dns.run("rm -f /root/sovtest-pw /root/sovtest-wrong-pw")
+        run_playbook(host, TESTS / "restic_run.yml", settings)
+    assert host.file("/etc/restic/password").exists
 
 
 def test_trigger_removed_with_the_keys(host, trigger):

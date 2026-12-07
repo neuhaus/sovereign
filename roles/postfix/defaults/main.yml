@@ -80,6 +80,7 @@ postfix_inaccessible_paths:
   - /etc/ssl/private
   - /etc/dovecot
   - /etc/restic
+  - /run/restic
   - /etc/postsrsd.secret
   - /etc/nginx
   - /etc/radicale
@@ -97,6 +98,7 @@ postfix_postsrsd_inaccessible_paths:
   - /etc/ssl/private
   - /etc/dovecot
   - /etc/restic
+  - /run/restic
   - /etc/nginx
   - /etc/roundcube
   - /etc/radicale
