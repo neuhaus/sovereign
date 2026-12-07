@@ -10,6 +10,12 @@ table inet sovereign
 delete table inet sovereign
 
 table inet sovereign {
+    # Port 53 for Let's Encrypt's DNS-01 check, only while certbot runs: its
+    # hooks add and remove it (certbot role, certbot_challenge: dns).
+    set acme_dns {
+        type inet_service
+    }
+
     chain input {
         type filter hook input priority filter; policy drop;
 
@@ -25,6 +31,8 @@ table inet sovereign {
         udp sport 547 udp dport 546 accept
 
         tcp dport { {{ nftables_open_tcp_ports | join(', ') }} } accept
+        tcp dport @acme_dns accept
+        udp dport @acme_dns accept
 {% if nftables_monitoring_tcp_ports %}
 {% if v4_sources %}
 

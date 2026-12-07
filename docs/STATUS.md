@@ -146,6 +146,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 - **clamav role untested:** CI on both releases; in a VM with 4 GiB, that
   AppArmor accepts the local additions, that clamd works with
   `MemoryDenyWriteExecute`, and clamd's memory peak in `test_load.py`.
+- **certbot_challenge: dns untested:** CI, and once against Let's Encrypt's
+  staging server from a real server.
 - **systemd-resolved sockets on Testing:** systemd 262 adds
   `systemd-resolved-varlink.socket` and `systemd-resolved-monitor.socket`, which
   fail with the service masked; the `unbound` role masks all

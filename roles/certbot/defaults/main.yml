@@ -16,6 +16,21 @@ certbot_elliptic_curve: secp384r1
 # ACME directory. Molecule points this at Pebble.
 certbot_server: https://acme-v02.api.letsencrypt.org/directory
 
+# How Let's Encrypt checks that the names belong to this server:
+#   http  a file on port 80 (HTTP-01): the names must point to this server.
+#   dns   a TXT record this server answers itself while certbot runs
+#         (DNS-01, Debian's certbot-dns-standalone), reached through CNAME
+#         and NS records set up once (README). Works while the names still
+#         point elsewhere, e.g. to the old server during a move.
+# Changing it reissues the certificate with the same key.
+certbot_challenge: http
+
+# Where the DNS-01 responder listens (port 53; Unbound uses loopback only).
+# The address the default route leaves from, also behind NAT. No IPv6 address:
+# IPv4 only.
+certbot_dns_address: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+certbot_dns_ipv6_address: "{{ ansible_facts['default_ipv6']['address'] | default('') }}"
+
 # Webroot served by nginx for HTTP-01 challenges.
 certbot_webroot: "{{ nginx_acme_webroot | default('/var/www/acme') }}"
 

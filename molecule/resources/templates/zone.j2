@@ -3,7 +3,7 @@
 $ORIGIN {{ sovtest_domain }}.
 $TTL 300
 @               IN SOA  ns.{{ sovtest_domain }}. hostmaster.{{ sovtest_domain }}. (
-                        2026110401 ; serial
+                        2026120701 ; serial
                         3600       ; refresh
                         600        ; retry
                         86400      ; expire
@@ -22,4 +22,11 @@ dav             IN CNAME mail
 _dmarc          IN TXT  "v=DMARC1; p=reject; rua=mailto:postmaster@{{ sovtest_domain }}"
 _mta-sts        IN TXT  "v=STSv1; id=2026110401"
 _smtp._tls      IN TXT  "v=TLSRPTv1; rua=mailto:tlsrpt@{{ sovtest_domain }}"
-; The DKIM record is added once Rspamd generates the key (Phase 2.4).
+; DNS-01 answered by the mail server itself (certbot_challenge: dns): the
+; subzone acme is delegated to it, and the challenge names point there.
+acme            IN NS   ns.acme
+ns.acme         IN A    {{ sovtest_ips.mail }}
+{% for name in ['mail', 'mta-sts', 'autoconfig', 'autodiscover', 'dav'] %}
+_acme-challenge.{{ name }} IN CNAME {{ name }}.acme
+{% endfor %}
+; The DKIM record is added once Rspamd generates the key.

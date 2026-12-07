@@ -8,7 +8,7 @@ After=network-online.target
 # Skip artificial validation delays and random nonce rejections in tests.
 Environment=PEBBLE_VA_NOSLEEP=1
 Environment=PEBBLE_WFE_NONCEREJECT=0
-ExecStart=/usr/bin/pebble -config /etc/pebble/pebble-config.json -dnsserver {{ sovtest_ips.dns }}:53
+ExecStart=/usr/bin/pebble -config /etc/pebble/pebble-config.json -dnsserver 127.0.0.1:53
 Restart=on-failure
 
 [Install]

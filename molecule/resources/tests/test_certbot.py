@@ -1,8 +1,10 @@
 """Certificate via ACME (certbot role) and the HTTP endpoint (nginx role)."""
 
+import pathlib
+
 import pytest
 
-from conftest import apple_profile
+from conftest import apple_profile, run_playbook
 
 testinfra_hosts = ["mail"]
 
@@ -118,3 +120,24 @@ def test_deploy_hook_reports_a_failed_reload(host):
         host.run("rm -rf /tmp/fakebin")
     assert host.run("/etc/letsencrypt/renewal-hooks/deploy/sovereign-reload").rc == 0
     assert host.file("/run/sovereign/certbot-deployed").exists
+
+
+def test_dns_challenge_through_the_server_itself(host, live, domains):
+    # certbot_challenge: dns reissues the certificate over DNS-01 with the same
+    # key: Pebble follows the CNAMEs and the delegation of acme.<domain> to
+    # this server, whose responder answers on port 53 only while certbot runs.
+    conf = "/etc/letsencrypt/renewal/%s.conf" % domains[0]
+    playbook = pathlib.Path(__file__).parent / "certbot_run.yml"
+    key = spki_sha256(host, live)
+    serial = host.check_output("openssl x509 -in %s/cert.pem -noout -serial", live)
+    try:
+        run_playbook(host, playbook, {"certbot_challenge": "dns"})
+        assert "authenticator = dns-standalone" in host.file(conf).content_string
+        assert host.check_output("openssl x509 -in %s/cert.pem -noout -serial", live) != serial
+        assert spki_sha256(host, live) == key
+        assert "elements" not in host.check_output("nft list set inet sovereign acme_dns")
+        assert run_playbook(host, playbook, {"certbot_challenge": "dns"}) == 0
+    finally:
+        run_playbook(host, playbook, {})
+    assert "authenticator = webroot" in host.file(conf).content_string
+    assert spki_sha256(host, live) == key

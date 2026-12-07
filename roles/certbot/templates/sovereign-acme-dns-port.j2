@@ -1,0 +1,11 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# certbot's pre and post hook with DNS-01 (certbot_challenge: dns): port 53
+# is open for its DNS responder only while certbot runs (the nftables set
+# acme_dns, empty otherwise).
+set -eu
+case "${1-}" in
+    open) nft add element inet sovereign acme_dns '{ 53 }' ;;
+    close) nft flush set inet sovereign acme_dns ;;
+    *) echo "usage: $0 open|close" >&2; exit 2 ;;
+esac

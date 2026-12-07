@@ -50,7 +50,7 @@ Make sure this key works: the playbook turns off SSH password logins for the who
 
 Set your server's address in `inventory/hosts` and your settings in `inventory/group_vars/mailservers.yml`. The comments there explain each one. Password hashes come from `doveadm pw -s ARGON2ID` (Dovecot on any machine, or on the server after the first run) and `openssl passwd -6`. Keep the restic password in [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) and **a copy of it somewhere other than this server** ([docs/BACKUP.md](docs/BACKUP.md)).
 
-**3. Publish the first DNS records** (the A/AAAA and CNAME rows below), and wait until they resolve: the certificate is requested over HTTP for all those names.
+**3. Publish the first DNS records** (the rows "before the first run" below), and wait until they resolve. Let's Encrypt checks the names over HTTP by default, so they must point to this server. When they can't yet, because an old server still answers for the domain, set `certbot_challenge: dns` and publish the [DNS-01 records](#certificate-before-the-dns-switch) instead; [docs/MIGRATION.md](docs/MIGRATION.md#cutover) has the order for a move.
 
 **4. Run it:**
 
@@ -88,6 +88,18 @@ The TLSA hash covers the certificate's public key, which stays the same across r
 
 The server checks the published record daily and after each new certificate, and mails the postmaster if it no longer matches. Rotating that key: [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md#rotating-the-certificate-key).
 
+### Certificate before the DNS switch
+
+With `certbot_challenge: dns`, Let's Encrypt asks DNS instead of fetching a file, and the server answers itself while certbot runs, so the names may still point elsewhere. Pick a subdomain for it, here `acme.example.org`, and publish once:
+
+| Name | Type | Value |
+|---|---|---|
+| `ns.acme.example.org` | A / AAAA | the new server's addresses |
+| `acme.example.org` | NS | `ns.acme.example.org` |
+| `_acme-challenge.<name>` | CNAME | `<name>.acme.example.org`, for every name in `certbot_domains` |
+
+The records stay for the renewals. No credentials for your DNS provider are involved.
+
 Network ports
 -------------
 
@@ -104,6 +116,7 @@ Network ports
 | TCP 4190 | ManageSieve (filters), only with `managesieve_external: true`; otherwise loopback only, for Roundcube |
 | TCP 9100, 9900 | Metrics, only from `monitoring_sources` |
 | UDP 68, 546 | DHCP and DHCPv6 client, if the network uses DHCP |
+| TCP/UDP 53 | Let's Encrypt's DNS-01 check, only with `certbot_challenge: dns` and only while certbot runs |
 
 Everything else is dropped, and nothing else listens on an external address: all other services use loopback or a Unix socket. A test checks both against this table.
 

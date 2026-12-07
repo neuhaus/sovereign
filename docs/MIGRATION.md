@@ -86,8 +86,13 @@ Export them from the old ownCloud or Nextcloud as `.ics` and `.vcf`, and import 
 
 ## Cutover
 
-1. Lower the DNS TTLs a day or more ahead.
-2. Run `sovereign-migrate sync --all`, then `sovereign-migrate switch --all`.
-3. Switch the MX, A/AAAA, autodiscover and autoconfig records to the new server, and set the PTR record.
-4. Publish the new DKIM and TLSA records (see the README).
-5. Run `sovereign-migrate sync --all` again after the old TTLs have passed, then raise the TTLs again. With a schedule set, the timer does this. Once users have confirmed their mail is complete and the old server receives no more mail, turn the timer off (`migration_sync_on_calendar: ""`) and run `remove --all`.
+The new server is set up while the domain's records still point to the old one:
+
+1. Set `certbot_challenge: dns` and publish its records ([README](../README.md#certificate-before-the-dns-switch)); the old server's records stay untouched. Choose a `rspamd_dkim_selector` the old server doesn't use.
+2. Run the playbook. Then publish, next to the old server's records: the new DKIM record, the new TLSA record (`_25._tcp.<mx>` may hold both servers' hashes), and the new server's addresses in SPF. Set the new server's PTR record.
+3. Copy the mail (above) and let users try the new server.
+4. Lower the DNS TTLs a day or more ahead.
+5. Run `sovereign-migrate sync --all`, then `sovereign-migrate switch --all`.
+6. Switch the MX, A/AAAA and CNAME records to the new server.
+7. Once the old TTLs have passed, remove the old server's TLSA hash, DKIM record and SPF entry. `certbot_challenge` can stay `dns`, or go back to `http` (the next run reissues the certificate with the same key).
+8. Run `sovereign-migrate sync --all` again after the old TTLs have passed, then raise the TTLs again. With a schedule set, the timer does this. Once users have confirmed their mail is complete and the old server receives no more mail, turn the timer off (`migration_sync_on_calendar: ""`) and run `remove --all`.

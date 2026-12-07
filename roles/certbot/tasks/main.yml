@@ -14,12 +14,29 @@
     fail_msg: "certbot_elliptic_curve must be secp384r1 or secp521r1, not {{ certbot_elliptic_curve }}."
     quiet: true
 
+- name: Assert a supported challenge
+  ansible.builtin.assert:
+    that:
+      - certbot_challenge in ['http', 'dns']
+      - certbot_challenge == 'http' or certbot_dns_address | length > 0
+    fail_msg: "certbot_challenge must be http or dns; dns needs certbot_dns_address."
+    quiet: true
+
 - name: Install certbot
   ansible.builtin.apt:
-    name: certbot
+    name: "{{ ['certbot'] + (['python3-certbot-dns-standalone'] if certbot_challenge == 'dns' else []) }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
+
+# certbot's pre and post hook with DNS-01: port 53 is open only while it runs.
+- name: Install the DNS-01 port hook
+  ansible.builtin.template:
+    src: sovereign-acme-dns-port.j2
+    dest: /usr/local/sbin/sovereign-acme-dns-port
+    owner: root
+    group: root
+    mode: "0755"
 
 # The DANE check: dnspython for the lookups (cryptography comes with certbot).
 - name: Install the DANE check's dependencies
@@ -82,6 +99,15 @@
   failed_when: false
   check_mode: false
 
+# The method renewals use; a different one than certbot_challenge reissues.
+- name: Read the current challenge method
+  ansible.builtin.command:
+    argv: [sed, -n, 's/^authenticator *= *//p', "/etc/letsencrypt/renewal/{{ certbot_domains[0] }}.conf"]
+  register: certbot_current_authenticator
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 # Rotating the key would break DANE until the new TLSA record is published,
 # so the role only points it out.
 - name: Point out a certificate key on another curve
@@ -93,25 +119,40 @@
     - certbot_current_curve.rc == 0
     - certbot_current_curve.stdout != certbot_elliptic_curve
 
-# Issue on first run and whenever the list of names changes. The key is kept
-# across renewals (--reuse-key) so the DANE TLSA record (3 1 1) stays valid;
-# rotating it is a deliberate step (see the documentation). certbot refuses
-# --reuse-key with another curve, so an existing key's curve is passed on.
+# Issue on first run and whenever the list of names or the challenge method
+# changes. The key is kept across renewals (--reuse-key) so the DANE TLSA
+# record (3 1 1) stays valid; rotating it is a deliberate step (see the
+# documentation). certbot refuses --reuse-key with another curve, so an
+# existing key's curve is passed on. The method's options are saved for the
+# renewals; with the same names, only --force-renewal makes certbot save
+# them.
 - name: Request the certificate
+  vars:
+    certbot_authenticator: "{{ 'webroot' if certbot_challenge == 'http' else 'dns-standalone' }}"
+    certbot_names_changed: >-
+      {{ certbot_current_san.rc != 0
+         or (certbot_current_san.stdout | regex_findall('DNS:([^,\s]+)') | sort) != (certbot_domains | sort) }}
+    certbot_method_changed: "{{ certbot_current_san.rc == 0 and certbot_current_authenticator.stdout | trim != certbot_authenticator }}"
+    certbot_method_args: >-
+      {{ ['--webroot', '--webroot-path', certbot_webroot]
+         if certbot_challenge == 'http' else
+         ['--authenticator', 'dns-standalone', '--preferred-challenges', 'dns',
+          '--dns-standalone-address', certbot_dns_address]
+         + (['--dns-standalone-ipv6-address', certbot_dns_ipv6_address] if certbot_dns_ipv6_address else [])
+         + ['--pre-hook', '/usr/local/sbin/sovereign-acme-dns-port open',
+            '--post-hook', '/usr/local/sbin/sovereign-acme-dns-port close'] }}
   ansible.builtin.command:
     argv: >-
       {{ ['certbot', 'certonly', '--non-interactive', '--agree-tos',
           '--email', certbot_email,
           '--server', certbot_server,
-          '--webroot', '--webroot-path', certbot_webroot,
           '--cert-name', certbot_domains[0],
           '--reuse-key', '--key-type', 'ecdsa', '--elliptic-curve',
           certbot_current_curve.stdout if certbot_current_curve.rc == 0 else certbot_elliptic_curve]
+         + certbot_method_args
+         + (['--force-renewal'] if certbot_method_changed and not certbot_names_changed else [])
          + (certbot_domains | map('regex_replace', '^', '--domain=') | list) }}
-  when: >-
-    certbot_current_san.rc != 0
-    or (certbot_current_san.stdout | regex_findall('DNS:([^,\s]+)') | sort)
-       != (certbot_domains | sort)
+  when: certbot_names_changed or certbot_method_changed
   changed_when: true
   notify: Certificate changed
 

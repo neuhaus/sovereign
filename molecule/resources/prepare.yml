@@ -272,6 +272,9 @@
           - openssl
           # SSH client for the fail2ban test (pebble plays the attacker).
           - openssh-client
+          # Pebble's resolver: it follows the delegation for DNS-01 to the
+          # mail server, which the mock DNS (authoritative only) doesn't.
+          - unbound
         state: present
         update_cache: true
         cache_valid_time: 3600
@@ -355,6 +358,36 @@
           - -out
           - "{{ pebble_dir }}/api.crt"
         creates: "{{ pebble_dir }}/api.crt"
+
+    - name: Configure Pebble's resolver
+      ansible.builtin.copy:
+        dest: /etc/unbound/unbound.conf.d/sovtest.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Recursion into the mock zones only, no validation. No cache: the
+          # DNS-01 tokens change between test runs.
+          server:
+              interface: 127.0.0.1
+              module-config: "iterator"
+              qname-minimisation: no
+              cache-max-ttl: 0
+              cache-max-negative-ttl: 0
+              local-zone: "test." nodefault
+          stub-zone:
+              name: "{{ sovtest_domain }}"
+              stub-addr: {{ sovtest_ips.dns }}
+          stub-zone:
+              name: "{{ sovtest_second_domain }}"
+              stub-addr: {{ sovtest_ips.dns }}
+      register: sovtest_pebble_unbound
+
+    - name: Start Pebble's resolver
+      ansible.builtin.systemd_service:
+        name: unbound
+        state: "{{ 'restarted' if sovtest_pebble_unbound is changed else 'started' }}"
+        enabled: true
 
     - name: Configure pebble
       ansible.builtin.template:

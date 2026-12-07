@@ -1,0 +1,11 @@
+---
+# Run by test_certbot.py with changed inventory variables (the challenge
+# method), so that the test exercises the real role.
+- name: Apply the certbot role
+  hosts: mailservers
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Apply the certbot role
+      ansible.builtin.import_role:
+        name: certbot
