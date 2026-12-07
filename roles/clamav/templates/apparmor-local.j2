@@ -1,5 +1,31 @@
 # {{ ansible_managed }}
-# Added to the package's AppArmor profile, which only allows Debian's
+#
+# Additions to the package's AppArmor profile. It only allows Debian's
 # configuration files: Sovereign's are in {{ clamav_config_dir }}.
 {{ clamav_config_dir }}/ r,
 {{ clamav_config_dir }}/*.conf r,
+
+# The profile is written for many setups. A deny rule overrides any allow
+# rule, so these take back what this one does not need. The systemd sandbox
+# (sovereign-hardening.conf) blocks the same: a second layer.
+#
+# Started as the clamav user, with no capabilities to change or bypass.
+deny capability,
+# No home directories (the profile allows them for desktop scanners).
+deny @{HOME}/{,**} rwlk,
+# Logs go to syslog, not to files.
+deny /var/log/** w,
+{% if item == 'usr.sbin.clamd' %}
+# Mail comes from Rspamd over the Unix socket; clamd reads no mail by path
+# (the profile allows the spools of Exim, amavis and other scanners) and
+# needs no network.
+deny /var/spool/** r,
+deny /var/lib/amavis/** r,
+deny network inet,
+deny network inet6,
+# freshclam writes the signatures; clamd only reads them.
+deny /var/lib/clamav/** wl,
+{% else %}
+# No hook scripts: Sovereign's freshclam.conf sets none.
+deny /etc/clamav/{onerrorexecute.d,onupdateexecute.d,virusevent.d}/* mr,
+{% endif %}

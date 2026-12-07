@@ -15,9 +15,9 @@
     policy_rc_d: 101
 
 # The packages' AppArmor profiles (enforce mode) let clamd and freshclam read
-# only Debian's configuration files. The local/ files are the admin's
-# additions, not conffiles.
-- name: Let AppArmor allow Sovereign's configuration files
+# only Debian's configuration files, and allow much this setup doesn't need.
+# The local/ files are the admin's additions, not conffiles.
+- name: Adapt the ClamAV AppArmor profiles
   ansible.builtin.template:
     src: apparmor-local.j2
     dest: "/etc/apparmor.d/local/{{ item }}"
