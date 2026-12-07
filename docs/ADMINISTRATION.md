@@ -128,7 +128,7 @@ Members set them up at `https://dav.example.org/shared/family/`. Access follows 
 
 ## Rotating the certificate key
 
-The certificate's key stays the same across renewals so that the TLSA record stays valid; rotating it is a deliberate step. It is also how a key on P-256 moves to P-384: the playbook keeps an existing key and only points out the other curve. Not covered by the tests:
+The certificate's key stays the same across renewals so that the TLSA record stays valid; rotating it is a deliberate step. Not covered by the tests:
 
 1. Lower the TTL of the TLSA record ahead of time, and wait for the old TTL to pass.
 2. On the server: `certbot renew --force-renewal --new-key --key-type ecdsa --elliptic-curve secp384r1 --cert-name mail.example.org` (the curve of `certbot_elliptic_curve`; certbot keeps it for later renewals)

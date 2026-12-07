@@ -145,22 +145,6 @@ def test_mailbox_lifecycle_and_reset(host, peer, client, ctx, apply_roles):
     assert apply_roles() == 0
 
 
-def test_migration_from_schema_1_keeps_passwords(host, ctx, apply_roles):
-    # Downgrade to schema version 1, as a database deployed before this column.
-    live = "SELECT localpart || password FROM mailboxes ORDER BY 1"
-    before = host.check_output("sqlite3 %s %s", DB, live)
-    host.check_output(
-        "sqlite3 -bail %s %s", DB, "ALTER TABLE mailboxes DROP COLUMN inventory_password; PRAGMA user_version = 1;"
-    )
-    apply_roles()
-    assert host.check_output("sqlite3 %s 'PRAGMA user_version'", DB) == "2"
-    # Dovecot was restarted: its old connection would fail the first lookup.
-    assert host.run("doveadm user %s", ctx["dave"].replace("dave@", "alice@")).rc == 0
-    assert host.check_output("sqlite3 %s %s", DB, live) == before
-    assert host.check_output("sqlite3 %s %s", DB, "SELECT count(*) FROM mailboxes WHERE inventory_password = ''") == "0"
-    assert apply_roles() == 0
-
-
 def alias_targets(host, source):
     result = host.run("postmap -q %s proxy:sqlite:/etc/postfix/sqlite/virtual-aliases.cf", source)
     return result.stdout.strip()

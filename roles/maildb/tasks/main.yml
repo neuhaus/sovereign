@@ -97,19 +97,6 @@
     create_home: false
     shell: /usr/sbin/nologin
 
-- name: Read the members of the database group
-  ansible.builtin.getent:
-    database: group
-    key: "{{ maildb_group }}"
-
-# Earlier versions let Roundcube write the database directly.
-- name: Remove former writers from the database group
-  ansible.builtin.command:
-    argv: [gpasswd, -d, "{{ item }}", "{{ maildb_group }}"]
-  loop: "{{ maildb_former_writers }}"
-  when: item in (ansible_facts['getent_group'][maildb_group][2] | split(','))
-  changed_when: true
-
 - name: Create the database directory
   ansible.builtin.file:
     path: "{{ maildb_db_dir }}"
@@ -134,34 +121,6 @@
   ansible.builtin.stat:
     path: "{{ maildb_path }}"
   register: maildb_file
-
-- name: Read the schema version
-  ansible.builtin.command:
-    argv: [sqlite3, -batch, -noheader, "{{ maildb_path }}", "PRAGMA user_version"]
-  register: maildb_schema_version
-  changed_when: false
-  when: maildb_file.stat.exists
-
-# Runs before schema.sql, which sets the new version. Empty inventory hashes
-# are filled in by the next synchronisation without resetting any password.
-# Dovecot 2.4.1 fails the first query after a schema change on its open
-# connection, hence the restart (handled by the dovecot role).
-- name: Migrate the schema from version 1
-  ansible.builtin.command:
-    argv:
-      - sqlite3
-      - -bail
-      - -cmd
-      - .timeout 10000
-      - "{{ maildb_path }}"
-      - >-
-        BEGIN IMMEDIATE;
-        ALTER TABLE mailboxes ADD COLUMN inventory_password TEXT NOT NULL DEFAULT '';
-        PRAGMA user_version = 2;
-        COMMIT;
-  when: maildb_file.stat.exists and maildb_schema_version.stdout | trim == '1'
-  changed_when: true
-  notify: Dovecot configuration changed
 
 - name: Create or update the schema
   ansible.builtin.command:

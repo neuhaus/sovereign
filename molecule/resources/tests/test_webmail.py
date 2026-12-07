@@ -261,10 +261,6 @@ def test_maintenance_job_runs(host, job):
     assert result.stdout.strip() == "success", host.check_output("journalctl -n 30 -u %s.service --no-pager", job)
 
 
-def test_no_own_maintenance_timer(host):
-    assert not host.file("/etc/systemd/system/roundcube-maintenance.timer").exists
-
-
 def test_login_with_main_password(client, ctx):
     assert client("web-login", ctx["ip"], ctx["web"], ctx["alice"], ALICE)["ok"]
 

@@ -37,15 +37,6 @@
     mode: "0644"
   notify: Restart redis
 
-# Earlier versions of this role edited redis.conf in place.
-- name: Restore Debian's redis.conf
-  ansible.builtin.include_role:
-    name: conffile_restore
-  vars:
-    conffile_restore_package: redis-server
-    conffile_restore_paths: [/etc/redis/redis.conf]
-    conffile_restore_notify: [Restart redis]
-
 - name: Let rspamd use the redis socket
   ansible.builtin.user:
     name: _rspamd
@@ -86,8 +77,6 @@
     mode: "0644"
   loop:
     - {src: redis.conf, dest: redis.conf}
-    - {src: force_actions.conf, dest: force_actions.conf}
-    - {src: options.inc, dest: options.inc}
     - {src: milter_headers.conf, dest: milter_headers.conf}
     - {src: dkim_signing.conf, dest: dkim_signing.conf}
     # ARC signing uses the same keys and settings as DKIM signing.
@@ -97,6 +86,8 @@
     - {src: composites.conf, dest: composites.conf}
     - {src: classifier-bayes.conf, dest: classifier-bayes.conf}
     - {src: antivirus.conf, dest: antivirus.conf}
+    - {src: force_actions.conf, dest: force_actions.conf}
+    - {src: options.inc, dest: options.inc}
     - {src: logging.inc, dest: logging.inc}
   loop_control:
     label: "{{ item.dest }}"

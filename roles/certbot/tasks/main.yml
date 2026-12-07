@@ -115,8 +115,8 @@
   changed_when: true
   notify: Certificate changed
 
-# Servers set up before the hook recorded the expiry get it once here; later
-# the hook keeps it current.
+# A certificate restored from a backup has no metric yet; the deploy hook
+# keeps it current after that.
 - name: Record the certificate expiry
   ansible.builtin.command:
     argv: [/etc/letsencrypt/renewal-hooks/deploy/sovereign-reload]

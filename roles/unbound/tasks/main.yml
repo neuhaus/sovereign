@@ -92,21 +92,6 @@
         masked: true
       when: "'systemd-resolved.service' in ansible_facts.services"
 
-    # A server set up with an earlier version of this role may still show a failed
-    # socket; masking doesn't clear that.
-    - name: Clear failures of systemd-resolved's units
-      ansible.builtin.shell: |
-        set -e
-        if systemctl is-failed --quiet {{ item | quote }}; then
-          systemctl reset-failed {{ item | quote }}
-          echo reset
-        fi
-      args:
-        executable: /bin/bash
-      changed_when: "'reset' in unbound_reset.stdout"
-      register: unbound_reset
-      loop: "{{ unbound_resolved_sockets.stdout_lines | map('split') | map('first') | list + ['systemd-resolved.service'] }}"
-
     - name: Check /etc/resolv.conf
       ansible.builtin.stat:
         path: /etc/resolv.conf

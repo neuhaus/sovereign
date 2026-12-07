@@ -68,7 +68,7 @@ A module should configure the server in a way that minimizes the data posted to 
 
 ### Upgrades
 
-A module's design should anticipate upgrades to the services it provides. Configuration files that work for the current version of the service may become out of date on future versions of the service and lead to difficult-to-find bugs. This also introduces work for maintaining the module.  Whenever possible, design the module to use the service to handle initial configuration and upgrades. Leave Debian's conffiles as shipped (`dpkg --verify <package>` stays empty): an edited conffile makes dpkg ask when an update changes it. Put the settings in a file of the role's own and point the service at it with a drop-in, an include or a configuration directory; a role that used to edit a conffile restores it with the `conffile_restore` role.
+A module's design should anticipate upgrades to the services it provides. Configuration files that work for the current version of the service may become out of date on future versions of the service and lead to difficult-to-find bugs. This also introduces work for maintaining the module.  Whenever possible, design the module to use the service to handle initial configuration and upgrades. Leave Debian's conffiles as shipped (`dpkg --verify <package>` stays empty): an edited conffile makes dpkg ask when an update changes it. Put the settings in a file of the role's own and point the service at it with a drop-in, an include or a configuration directory.
 
 ### Hardening
 

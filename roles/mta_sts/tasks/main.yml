@@ -92,15 +92,6 @@
     mode: "0644"
   notify: Restart postfix-mta-sts-resolver
 
-# Earlier versions of this role edited it in place.
-- name: Restore Debian's mta-sts-daemon.yml
-  ansible.builtin.include_role:
-    name: conffile_restore
-  vars:
-    conffile_restore_package: postfix-mta-sts-resolver
-    conffile_restore_paths: [/etc/mta-sts-daemon.yml]
-    conffile_restore_notify: [Restart postfix-mta-sts-resolver]
-
 - name: Install sovereign-tls-policy
   ansible.builtin.copy:
     src: sovereign-tls-policy

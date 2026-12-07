@@ -1,6 +1,6 @@
 # Disk encryption and remote unlock
 
-Sovereign used to encrypt data with EncFS, which is gone: it is no longer maintained, and it left metadata exposed. Encrypt the whole disk with LUKS instead, when installing Debian. This protects what `mail_crypt` does not cover, such as search indexes and the mail database.
+Encrypt the whole disk with LUKS when installing Debian. This protects what `mail_crypt` does not cover, such as search indexes and the mail database.
 
 **These steps are not covered by the automated tests.** Try a reboot while you still have console access, ideally before you depend on the server.
 
