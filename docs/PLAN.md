@@ -153,7 +153,7 @@ Implementation order: 2.1, 2.2, the certificate part of 2.5, 2.3, 2.4, rest of 2
 
 ### 2.7 Backups (Restic)
 
-- **Restic** for encrypted offsite backups; `restic_repository` and a password are required (`restic_password`, or sent by the backup host with each command), so no server runs without backups by accident.
+- **Restic** for encrypted offsite backups; a repository and a password are required (`restic_repository`, `restic_password`, or sent by the backup host with each command), so no server runs without backups by accident.
 - **systemd timers/services** (through the `systemd_timers` role) for daily backups and weekly retention pruning.
 - Backed up: `/var/vmail`, consistent copies of the mail and Roundcube databases, the mail_crypt keys, DKIM keys, Radicale data, `/etc/letsencrypt` (DANE depends on the key) and the postsrsd secret. Not backed up: the FTS index, which Dovecot rebuilds, and Rspamd's Bayes data.
 - **Append-only targets:** with `restic_prune_enabled: false` the server needs no delete rights on the repository and has no prune timer, so a compromised server cannot delete its backups. Pruning then runs from a trusted machine. Off by default, because it needs a second machine.

@@ -10,6 +10,12 @@
 set -euo pipefail
 set -a
 . /etc/restic/env
+{% if not (restic_repository and restic_password) %}
+# What the backup host sent, while its command runs (sovereign-backup-trigger).
+if [ -e /run/restic/env ]; then
+    . /run/restic/env
+fi
+{% endif %}
 set +a
 
 # Writes "name value" lines to one textfile for node_exporter, atomically.

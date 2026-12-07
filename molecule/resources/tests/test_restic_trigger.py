@@ -126,30 +126,61 @@ def test_local_forwarding_refused(ssh, trigger):
     assert "SMTP" not in result.stdout
 
 
-def test_password_sent_by_the_backup_host(host, dns, ssh, trigger):
+def test_settings_sent_by_the_backup_host(host, dns, ssh, trigger):
     settings = trigger_settings(dns)
     password = host.check_output("cat /etc/restic/password")
-    dns.check_output("umask 077; printf '%%s\\n' %s > /root/sovtest-pw; echo wrong > /root/sovtest-wrong-pw", password)
+    repository = settings["restic_repository"]
+    files = {
+        "password": "RESTIC_PASSWORD=%s" % password,
+        "both": "RESTIC_REPOSITORY=%s\nRESTIC_PASSWORD=%s" % (repository, password),
+        "wrong": "RESTIC_REPOSITORY=%s\nRESTIC_PASSWORD=wrong" % repository,
+        "elsewhere": "RESTIC_REPOSITORY=rest:http://192.0.2.1/x@%s/trigger/\nRESTIC_PASSWORD=%s" % (LISTEN, password),
+        "local": "RESTIC_REPOSITORY=/etc/sovtest-repo\nRESTIC_PASSWORD=%s" % password,
+        "command": "RESTIC_REPOSITORY=%s\nRESTIC_PASSWORD_COMMAND=touch /tmp/sovtest-owned" % repository,
+    }
+    for name, content in files.items():
+        dns.check_output("umask 077; printf '%%s\\n' %s > /root/sovtest-%s", content, name)
     try:
         output = run_playbook(
             host, TESTS / "restic_run.yml", {**settings, "restic_password": "", "restic_check_on_calendar": "weekly"},
             expect_failure=True,
         )
         assert "cannot run restic on a timer" in output, output
+
+        # Only the password from the backup host.
         run_playbook(host, TESTS / "restic_run.yml", {**settings, "restic_password": ""})
         assert not host.file("/etc/restic/password").exists
         result = ssh("run < /dev/null")
-        assert result.rc != 0 and "no password" in result.stderr, result.stderr
-        result = ssh("check < /root/sovtest-wrong-pw")
-        assert result.rc != 0 and "cannot read the repository" in result.stderr, result.stderr
+        assert result.rc != 0 and "missing RESTIC_PASSWORD" in result.stderr, result.stderr
+        result = ssh("run < /root/sovtest-both")
+        assert result.rc != 0 and "refused: RESTIC_REPOSITORY" in result.stderr, result.stderr
         before = snapshots(dns)
-        result = ssh("run < /root/sovtest-pw")
+        result = ssh("run < /root/sovtest-password")
+        assert result.rc == 0, result.stdout + result.stderr
+        assert len(snapshots(dns)) == len(before) + 1
+
+        # Repository and password from the backup host.
+        run_playbook(host, TESTS / "restic_run.yml", {**settings, "restic_repository": "", "restic_password": ""})
+        assert "RESTIC_REPOSITORY" not in host.file("/etc/restic/env").content_string
+        result = ssh("check < /root/sovtest-password")
+        assert result.rc != 0 and "missing RESTIC_REPOSITORY" in result.stderr, result.stderr
+        result = ssh("check < /root/sovtest-wrong")
+        assert result.rc != 0 and "cannot read the repository" in result.stderr, result.stderr
+        for name in ("elsewhere", "local"):
+            result = ssh("check < /root/sovtest-%s" % name)
+            assert result.rc != 0 and "must be rest:" in result.stderr, (name, result.stderr)
+        result = ssh("check < /root/sovtest-command")
+        assert result.rc != 0 and "refused: RESTIC_PASSWORD_COMMAND" in result.stderr, result.stderr
+        assert not host.file("/tmp/sovtest-owned").exists
+        assert not host.file("/etc/sovtest-repo").exists
+        before = snapshots(dns)
+        result = ssh("run < /root/sovtest-both")
         assert result.rc == 0, result.stdout + result.stderr
         assert len(snapshots(dns)) == len(before) + 1
         # Only in memory, and only while the command ran.
-        assert not host.file("/run/restic/password").exists
+        assert not host.file("/run/restic/env").exists
     finally:
-        dns.run("rm -f /root/sovtest-pw /root/sovtest-wrong-pw")
+        dns.run("rm -f " + " ".join("/root/sovtest-%s" % name for name in files))
         run_playbook(host, TESTS / "restic_run.yml", settings)
     assert host.file("/etc/restic/password").exists
 

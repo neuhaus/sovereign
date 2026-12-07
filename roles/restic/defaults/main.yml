@@ -8,8 +8,8 @@
 # KEEP A COPY OF THE PASSWORD OUTSIDE THIS SERVER: without it the backups are
 # useless. It also protects the mail_crypt private key in the backups.
 #
-# With restic_trigger_keys (below), leave the password empty to keep it off
-# the server: the backup host then sends it with every command.
+# With restic_trigger_keys (below), leave either or both empty to keep them
+# off the server: the backup host then sends them with every command.
 restic_repository: ""
 restic_password: ""
 

@@ -97,20 +97,25 @@ The command waits until the job is done and exits with 0 on success. On failure 
 | `no tunnel to the repository on 127.0.0.1:8000` | ssh was started without `-R`, or with another address; without this check restic would retry for many minutes |
 | `sudo: a password is required` | a command other than `run`, `check` (and `prune` with pruning on) |
 | `cannot read the repository (restic exit code ...)` | the tunnel is there, but restic can't use the repository behind it: wrong path or password, or rest-server is not running |
-| `no password: send the repository password on standard input` | the password is not stored on the server (below), and the command came without it |
-| `another backup command is running` | the same, while an earlier command still runs |
+| `missing RESTIC_PASSWORD` (or `RESTIC_REPOSITORY`) | it is not stored on the server (below), and the command came without it |
+| `refused: ...` | a setting the server stores itself or doesn't accept, or a repository other than the tunnel (below) |
+| `another backup command is running` | an earlier command from the backup host still runs |
 
-### Password only on the backup host
+### Repository and password only on the backup host
 
-Leave `restic_password` empty (keys must be set), and the server keeps no copy: the backup host sends it on standard input with every command,
+Leave `restic_repository`, `restic_password` or both empty (keys must be set), and the server keeps no copy: the backup host sends them on standard input with every command, as `NAME=value` lines from a file only root can read there,
 
-    ssh -o ExitOnForwardFailure=yes -R 127.0.0.1:8000:127.0.0.1:8000 backup-trigger@mail.example.org run < /etc/restic-mail.password
+    # /etc/restic-mail.conf on the backup host
+    RESTIC_REPOSITORY=rest:http://mail:secret@127.0.0.1:8000/mail/
+    RESTIC_PASSWORD=...
 
-The trigger keeps it in `/run/restic/password`, which is in memory, readable by root only and hidden from every other service, for as long as the command runs, and removes it afterwards. The playbook refuses `*_on_calendar` schedules in this mode, since nothing on the server could run them.
+    ssh -o ExitOnForwardFailure=yes -R 127.0.0.1:8000:127.0.0.1:8000 backup-trigger@mail.example.org run < /etc/restic-mail.conf
 
-What this protects: the password is not on the server's disk, in its snapshots, or in the inventory on the machine you run Ansible from. Someone who copies the disk, or gets root between backups and leaves before the next one, can't read the backups. Root on the server during a backup can still read it, from that file or from restic's memory.
+This suits rest-server with `--private-repos`, where the URL holds the repository's own login. The trigger accepts only the settings left empty in the inventory, and only a `rest:` repository at one of the tunnel addresses (`restic_trigger_listen`); anything else is refused, since other restic variables, such as `RESTIC_PASSWORD_COMMAND`, would let the backup host run commands on the server. It keeps them in `/run/restic/env`, which is in memory, readable by root only and hidden from every other service, for as long as the command runs, and removes them afterwards. The playbook refuses `*_on_calendar` schedules in this mode, since nothing on the server could run them.
 
-restic commands on the server, such as those under "Checking on backups" and "Restoring a mailbox", then need the tunnel open and the password typed in: after loading `/etc/restic/env`, `unset RESTIC_PASSWORD_FILE` and restic asks for it.
+What this protects: neither is on the server's disk, in its snapshots, or in the inventory on the machine you run Ansible from. Someone who copies the disk, or gets root between backups and leaves before the next one, can't find or read the backups. Root on the server during a backup can still read them, from that file or from restic's memory. Other traces remain: restic's cache in `/var/cache/restic`, the job logs, and the backup host's logins in sshd's log.
+
+restic commands on the server, such as those under "Checking on backups" and "Restoring a mailbox", then need the tunnel open and the settings given by hand: after loading `/etc/restic/env`, `export RESTIC_REPOSITORY=...`, and restic asks for the password.
 
 Other setups work the same way: another port or IPv6 loopback (`restic_trigger_listen: ["[::1]:8000"]`, `rest:http://[::1]:8000/mail/`), an SFTP repository on the backup host through the tunnel (the mail server then also needs an SSH key and known host entry for it, which these settings don't manage), or a tunnel kept open permanently, with the timers kept by setting the `*_on_calendar` values.
 

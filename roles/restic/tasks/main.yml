@@ -2,22 +2,21 @@
 - name: Assert that backups are configured
   ansible.builtin.assert:
     that:
-      - restic_repository | length > 0
-      - restic_password | length > 0 or restic_trigger_keys | length > 0
+      - (restic_repository | length > 0 and restic_password | length > 0) or restic_trigger_keys | length > 0
     fail_msg: >-
       Set restic_repository and restic_password, or restic_trigger_keys to have
-      the backup host send the password (see roles/restic/defaults/main.yml).
+      the backup host send them (see roles/restic/defaults/main.yml).
     quiet: true
   no_log: true
 
-# Without a stored password only the backup host can start restic.
-- name: Assert no backup timers without a stored password
+# Without a stored repository or password only the backup host can start restic.
+- name: Assert no backup timers without stored settings
   ansible.builtin.assert:
     that:
-      - restic_password | length > 0 or
+      - (restic_repository | length > 0 and restic_password | length > 0) or
         (restic_backup_on_calendar ~ restic_check_on_calendar ~ restic_prune_on_calendar) == ''
     fail_msg: >-
-      The backup host sends the password (restic_password is empty), so the
+      The backup host sends the repository or password (empty here), so the
       server cannot run restic on a timer: leave the restic_*_on_calendar values empty.
     quiet: true
 
@@ -52,7 +51,7 @@
     mode: "{{ item.mode }}"
   loop:
     - {path: /etc/restic, mode: "0700"}
-    # The password the backup host sends, while its command runs.
+    # The settings the backup host sends, while its command runs.
     - {path: /run/restic, mode: "0700"}
     - {path: /var/cache/restic, mode: "0700"}
     # Holds copies of the password hashes.
