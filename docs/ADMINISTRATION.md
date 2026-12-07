@@ -21,7 +21,7 @@ Entries no longer listed are removed, and manual changes in the mail database ar
     tools/hash-password app                # a new app password, its id and hash
     tools/hash-password file inventory/group_vars/mailservers.yml
 
-`file` replaces every plaintext `password:` with its hash in place, Argon2id under `mail_mailboxes` (with `app_passwords`) and SHA-512 crypt under `roundcube_basic_auth_users`, and leaves hashes, `{{ ... }}` references and `CHANGE_ME` as they are. Prefixed names such as `vault_mail_mailboxes` count too. It writes nothing if a password is too short (12 characters for mailboxes, 20 for webmail logins).
+`file` replaces every plaintext `password:` with its hash in place, Argon2id under `mail_mailboxes` (with `app_passwords`) and SHA-512 crypt under `roundcube_basic_auth_users`, and leaves hashes, `{{ ... }}` references and `CHANGE_ME` as they are. Prefixed names such as `vault_mail_mailboxes` count too. It writes nothing if a password is shorter than 12 characters.
 
 To keep the plaintext passwords, give it a second file: the first keeps them, the second gets the hashes. Keep the first outside `group_vars/`, where Ansible would load it:
 
