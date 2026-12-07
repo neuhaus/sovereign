@@ -26,7 +26,7 @@ points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages
 
 ## Roles in `site.yml` (in order)
 
-preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbot, maildb, mta_sts, autoconfig, rspamd, clamav, postfix, dovecot, radicale, roundcube, migration, restic, fail2ban, unattended_upgrades, systemd_timers, node_exporter, integrity.
+preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbot, maildb, mta_sts, autoconfig, rspamd, clamav, postfix, dovecot, radicale, roundcube, migration, restic, fail2ban, unattended_upgrades, systemd_timers, node_exporter, sandbox_refresh, integrity.
 
 ## Decisions (beyond the plan)
 

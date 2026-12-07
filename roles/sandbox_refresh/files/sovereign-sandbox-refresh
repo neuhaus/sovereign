@@ -1,0 +1,27 @@
+#!/bin/sh
+# Managed by Ansible (Sovereign sandbox_refresh role).
+#
+# systemd skips an InaccessiblePaths entry that is missing when the service
+# starts, and the path then stays visible to the service until its next
+# restart. On a first run, roles create such paths (/etc/restic, /etc/dovecot
+# ...) after earlier services have started: restart every service with a
+# Sovereign sandbox that still sees one of its hidden paths, and print its
+# name.
+set -eu
+for dropin in /etc/systemd/system/*.service.d/sovereign-hardening.conf; do
+    [ -e "$dropin" ] || continue
+    unit=${dropin#/etc/systemd/system/}
+    unit=${unit%.d/sovereign-hardening.conf}
+    pid=$(systemctl show --property=MainPID --value "$unit")
+    [ "$pid" -gt 0 ] || continue
+    for path in $(systemctl show --property=InaccessiblePaths --value "$unit"); do
+        path=${path#[-+]}
+        path=${path#[-+]}
+        [ -e "$path" ] || continue
+        # Hidden: systemd mounted an empty node over the path.
+        nsenter --target "$pid" --mount -- findmnt --mountpoint "$path" >/dev/null && continue
+        systemctl restart "$unit"
+        echo "$unit"
+        break
+    done
+done

@@ -13,6 +13,8 @@
       when: false
     - role: certbot
       when: false
+    - role: clamav
+      when: false
     - role: integrity
       when: false
     - role: migration

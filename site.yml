@@ -34,12 +34,12 @@
     # Tagged so a test scenario can leave it out (no restic package in Testing).
     - role: restic
       tags: [restic]
-    # After every role that creates a path its sandbox hides (/etc/restic,
-    # /etc/letsencrypt...): a path missing at start stays visible to the
-    # service until it is restarted.
     - role: fail2ban
     - role: unattended_upgrades
     - role: systemd_timers
     - role: node_exporter
+    # After every role that creates a path a sandbox hides (/etc/restic,
+    # /etc/dovecot...): restarts services that started before it existed.
+    - role: sandbox_refresh
     # Last: its database takes this run's changes as the new state.
     - role: integrity

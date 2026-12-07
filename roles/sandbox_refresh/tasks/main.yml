@@ -1,0 +1,14 @@
+---
+- name: Install the sandbox refresh script
+  ansible.builtin.copy:
+    src: sovereign-sandbox-refresh
+    dest: /usr/local/sbin/sovereign-sandbox-refresh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Restart services that still see a path their sandbox hides
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/sovereign-sandbox-refresh]
+  register: sandbox_refresh_restarted
+  changed_when: sandbox_refresh_restarted.stdout | length > 0

@@ -1,0 +1,12 @@
+---
+galaxy_info:
+  role_name: sandbox_refresh
+  author: Sovereign contributors
+  description: Restarts sandboxed services that started before a path they hide existed
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - trixie
+dependencies: []

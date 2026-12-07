@@ -90,7 +90,8 @@ def test_ecdsa_user_keys_accepted(host, dns, mail_ip, bits):
     # on them (test_key_login_still_works uses an Ed25519 key).
     key = "/root/.ssh/sovtest_ecdsa%d" % bits
     dns.run("test -f %s || ssh-keygen -q -t ecdsa -b %d -N '' -f %s" % (key, bits, key))
-    host.run("userdel -r sshecdsa")
+    # pkill: the previous parameter's session may still be closing.
+    host.run("pkill -KILL -u sshecdsa; sleep 1; userdel -r sshecdsa")
     host.check_output("useradd -m -s /bin/sh sshecdsa")
     try:
         host.check_output(

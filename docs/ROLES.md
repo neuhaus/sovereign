@@ -238,6 +238,10 @@ Runs in a systemd sandbox (`prometheus-node-exporter.service.d/sovereign-hardeni
 
 **A second network layer:** systemd itself drops every packet between the exporter and any address other than loopback and `monitoring_sources` (`IPAddressDeny=any`, `IPAddressAllow=`). Port 9100 stays closed to others even if the nftables rules are flushed or wrong. Both layers read the same `monitoring_sources`; with an empty list the exporter answers only on loopback. Dovecot's metrics port 9900 has only the firewall: it belongs to the Dovecot unit, which serves IMAP to everyone. The filter needs cgroup BPF, which a VM or a real server has; in an unprivileged container systemd logs that it is unsupported and starts the exporter without it.
 
+## sandbox_refresh
+
+systemd skips an `InaccessiblePaths=` entry that doesn't exist when a service starts, and the service sees the path until its next restart. On a first run, later roles create such paths (`/etc/restic`, `/etc/dovecot`...) after earlier services such as clamd and Rspamd have started. Near the end of the run this role checks, in each service with a `sovereign-hardening.conf` drop-in, that every hidden path that exists has systemd's empty mount over it, and restarts the service otherwise. On later runs it changes nothing.
+
 ## integrity
 
 A daily check (`sovereign-integrity-check`, 04:30, after the backup) that files haven't been changed behind the admin's back, in three parts chosen so that upgrades cause no noise. Reinstalling three packages, as an upgrade would, made AIDE alone report 319 changes in `/usr` with identical contents; `dpkg --verify` reported none.
