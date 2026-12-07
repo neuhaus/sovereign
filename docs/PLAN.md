@@ -195,7 +195,7 @@ Rewrite the README and Wiki to reflect the modernized, bare-metal deployment str
   - Guide for provisioning Debian 13 with native **LUKS full-disk encryption**, including remote unlocking via dropbear-initramfs (also needed after automatic reboots).
 - **GitOps administration guide:**
   - Managing users, domains, aliases and App-Specific Passwords via `inventory/group_vars/mailservers.yml`.
-  - Generating Argon2id password hashes locally and securely (`doveadm pw -s ARGON2ID`), and generating app passwords in the id-prefix format.
+  - Generating Argon2id password hashes locally and securely (`tools/hash-password`), and generating app passwords in the id-prefix format.
   - Defining shared calendars and address books via the Radicale rights configuration.
 - **DNS records cheat sheet** (tabular checklist):
   - **A/AAAA:** mail server IPv4/IPv6.

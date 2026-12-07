@@ -20,7 +20,7 @@ roundcube_temp_dir: /var/lib/roundcube-sovereign/temp
 #
 #   roundcube_basic_auth_users:
 #     - name: family                # letters, digits, ".", "_", "-", "@"
-#       # openssl passwd -6
+#       # tools/hash-password webmail
 #       password: "$6$..."
 #
 # SHA-512 crypt only. nginx checks the hash in its event loop on every request,

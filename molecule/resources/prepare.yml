@@ -18,6 +18,10 @@
           - python3-dkim
           # Append-only backup target for the restic tests.
           - restic-rest-server
+          # tools/hash-password, run by test_hash_password.py.
+          - python3-argon2
+          - python3-yaml
+          - openssl
           # Client for the SSH tests.
           - openssh-client
         state: present

@@ -48,7 +48,7 @@ Make sure this key works: the playbook turns off SSH password logins for the who
     cd sovereign
     pip install -r requirements.txt
 
-Set your server's address in `inventory/hosts` and your settings in `inventory/group_vars/mailservers.yml`. The comments there explain each one. Password hashes come from `doveadm pw -s ARGON2ID` (Dovecot on any machine, or on the server after the first run) and `openssl passwd -6`. Keep the restic password in [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) and **a copy of it somewhere other than this server** ([docs/BACKUP.md](docs/BACKUP.md)).
+Set your server's address in `inventory/hosts` and your settings in `inventory/group_vars/mailservers.yml`. The comments there explain each one. Write the passwords in plain text, then let `tools/hash-password file <file>` replace them with hashes ([how](docs/ADMINISTRATION.md#password-hashes)). Keep the restic password in [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) and **a copy of it somewhere other than this server** ([docs/BACKUP.md](docs/BACKUP.md)).
 
 **3. Publish the first DNS records** (the rows "before the first run" below), and wait until they resolve. Let's Encrypt checks the names over HTTP by default, so they must point to this server. When they can't yet, because an old server still answers for the domain, set `certbot_challenge: dns` and publish the [DNS-01 records](#certificate-before-the-dns-switch) instead; [docs/MIGRATION.md](docs/MIGRATION.md#cutover) has the order for a move.
 

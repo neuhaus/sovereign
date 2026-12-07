@@ -34,7 +34,7 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 |---|---|---|
 | Mail database | SQLite (not PostgreSQL) | no extra daemon, no DB credentials, one file to back up |
 | App passwords | 8-character id prefix + secret, e.g. `PhOnE001-...` | Dovecot 2.4 fails a passdb lookup that returns several rows |
-| Password hashes | Argon2id only (`doveadm pw -s ARGON2ID`) | |
+| Password hashes | Argon2id only (`tools/hash-password`) | |
 | Antivirus | local ClamAV and an attachment policy | see ROLES.md, clamav |
 | Rspamd | Debian packages as they are (3.12 on 13, 4.1 on Testing) | no backport exists; same config works for both |
 | postsrsd | 2.x from `trixie-backports` on Debian 13 | Debian 13 ships 1.x with a different interface; Testing has 2.x |

@@ -14,9 +14,14 @@ Entries no longer listed are removed, and manual changes in the mail database ar
         quota_mb: 0        # optional, 0 = unlimited
         enabled: true      # optional; disabled mailboxes cannot log in or receive mail
 
-Generate hashes on your own computer where possible, so that passwords stay out of shell history on the server:
+<a id="password-hashes"></a>Make hashes on your own computer with `tools/hash-password`, which needs only the Python packages from `requirements.txt`:
 
-    doveadm pw -s ARGON2ID
+    tools/hash-password mailbox            # asks for the password, prints its Argon2id hash
+    tools/hash-password webmail            # the same for a webmail login (SHA-512 crypt)
+    tools/hash-password app                # a new app password, its id and hash
+    tools/hash-password file inventory/group_vars/mailservers.yml
+
+`file` replaces every plaintext `password:` with its hash in place, Argon2id under `mail_mailboxes` (with `app_passwords`) and SHA-512 crypt under `roundcube_basic_auth_users`, and leaves hashes, `{{ ... }}` references and `CHANGE_ME` as they are. Prefixed names such as `vault_mail_mailboxes` count too. It refuses a file encrypted with Ansible Vault: decrypt it, hash, encrypt it again. It changes nothing if a password is too short (12 characters for mailboxes, 20 for webmail logins).
 
 Removing or disabling a mailbox ends its login and its mail delivery, and the playbook disconnects its open sessions, including webmail sessions (Roundcube logs in to IMAP for each request). **A removed mailbox's mail stays on disk** in `/var/vmail/<domain>/<user>`, and in the backups until retention removes it; delete the directory if the mail should go.
 
@@ -37,9 +42,7 @@ Reverting to an earlier hash counts as a new hash, so it resets the password aga
 
 For phones and other devices. They work for IMAP, SMTP and CalDAV/CardDAV, and not in the webmail, because they must not be enough to change the main password. An app password starts with an 8-character id (letters and digits), which selects it at login:
 
-    # A long random secret after the id; this whole string is the password:
-    PASSWORD="PhOnE001-$(openssl rand -hex 16)"; echo "$PASSWORD"
-    doveadm pw -s ARGON2ID -p "$PASSWORD"
+    tools/hash-password app            # or: tools/hash-password app PhOnE001
 
 and in the inventory:
 
@@ -112,7 +115,7 @@ Basic auth sits in front of everything in Roundcube, because Roundcube's code is
 
     roundcube_basic_auth_users:
       - name: family
-        password: "$6$..."   # openssl passwd -6
+        password: "$6$..."   # tools/hash-password webmail
 
 Only SHA-512 crypt hashes are accepted: nginx checks the hash on every request, and slow hashes would stall it. So use a long random password. Repeated failures ban the address for an hour.
 

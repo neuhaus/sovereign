@@ -26,7 +26,8 @@ mail_domains:
 
 mail_mailboxes:
   - address: alice@example.org   # EXAMPLE
-    # doveadm pw -s ARGON2ID
+    # tools/hash-password mailbox, or plain text and then
+    # tools/hash-password file inventory/group_vars/mailservers.yml
     # Initial password; users change it in the webmail. A new hash resets it.
     password: "CHANGE_ME"
     # An app password starts with its 8-character id:
@@ -45,7 +46,7 @@ mail_aliases:
     destinations: [alice@example.org]
 
 # --- Webmail --------------------------------------------------------------------
-# Basic auth in front of Roundcube, required. Generate with: openssl passwd -6
+# Basic auth in front of Roundcube, required. Generate with: tools/hash-password webmail
 roundcube_basic_auth_users:
   - name: family              # EXAMPLE
     password: "CHANGE_ME"

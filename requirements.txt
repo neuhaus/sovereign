@@ -1,2 +1,4 @@
 # Controller requirements for deploying Sovereign.
 ansible-core>=2.15
+# Argon2id hashes for tools/hash-password.
+argon2-cffi

@@ -9,7 +9,7 @@
         == (roundcube_basic_auth_users | length)
     fail_msg: >-
       Set roundcube_basic_auth_users: at least one entry, each with a valid name
-      and a SHA-512 crypt hash (openssl passwd -6).
+      and a SHA-512 crypt hash (tools/hash-password webmail).
     quiet: true
   no_log: true
 

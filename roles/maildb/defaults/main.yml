@@ -8,7 +8,7 @@
 #
 #   mail_mailboxes:
 #     - address: alice@example.org
-#       # doveadm pw -s ARGON2ID (Argon2id hashes only). Applied when the mailbox
+#       # tools/hash-password mailbox (Argon2id hashes only). Applied when the mailbox
 #       # is created and whenever this hash changes. Users change their password
 #       # in Roundcube and that is kept, so a new hash here is a password reset:
 #       # it applies once and disconnects the user's open sessions. App passwords
