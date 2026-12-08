@@ -9,7 +9,7 @@ $TTL 300
                         86400      ; expire
                         300 )      ; negative TTL
 @               IN NS   ns
-@               IN MX   10 mail
+@               IN MX   0 mail
 @               IN A    {{ sovtest_ips.mail }}
 ns              IN A    {{ sovtest_ips.dns }}
 mail            IN A    {{ sovtest_ips.mail }}

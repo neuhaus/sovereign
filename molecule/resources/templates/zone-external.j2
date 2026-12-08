@@ -5,5 +5,5 @@ $ORIGIN {{ sovtest_external_domain }}.
 $TTL 300
 @       IN SOA  ns.{{ sovtest_domain }}. hostmaster.{{ sovtest_domain }}. 1 3600 600 86400 300
 @       IN NS   ns.{{ sovtest_domain }}.
-@       IN MX   10 mx
+@       IN MX   0 mx
 mx      IN A    {{ sovtest_ips.dns }}

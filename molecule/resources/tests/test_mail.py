@@ -43,7 +43,7 @@ def test_mock_dns_serves_mx(host, sovtest):
     ips = sovtest["sovtest_ips"]
     domain = sovtest["sovtest_domain"]
     answer = host.check_output("kdig +short @%s %s MX", ips["dns"], domain)
-    assert answer.strip() == f"10 mail.{domain}."
+    assert answer.strip() == f"0 mail.{domain}."
 
 
 def test_pebble_directory_reachable_over_trusted_tls(host, sovtest):

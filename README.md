@@ -67,7 +67,7 @@ For the mail domain `example.org` and mail host `mail.example.org`:
 |---|---|---|---|
 | `mail.example.org` | A / AAAA | the server's addresses | before the first run |
 | `mta-sts`, `autoconfig`, `autodiscover`, `dav` `.example.org` | CNAME | `mail.example.org` | before the first run |
-| `example.org` | MX | `10 mail.example.org` | before the first run |
+| `example.org` | MX | `0 mail.example.org` | before the first run |
 | the server's addresses | PTR | `mail.example.org`, in your provider's panel | before sending mail |
 | `example.org` | TXT | `v=spf1 mx -all` | before sending mail |
 | `mail.example.org` | TXT | `v=spf1 a -all`, for the name the server greets with | before sending mail |

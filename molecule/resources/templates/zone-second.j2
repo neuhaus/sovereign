@@ -5,7 +5,7 @@ $ORIGIN {{ sovtest_second_domain }}.
 $TTL 300
 @               IN SOA  ns.{{ sovtest_domain }}. hostmaster.{{ sovtest_domain }}. 2 3600 600 86400 300
 @               IN NS   ns.{{ sovtest_domain }}.
-@               IN MX   10 mail.{{ sovtest_domain }}.
+@               IN MX   0 mail.{{ sovtest_domain }}.
 ; A records here, CNAMEs on the first domain: both must work.
 mta-sts         IN A    {{ sovtest_ips.mail }}
 autoconfig      IN A    {{ sovtest_ips.mail }}

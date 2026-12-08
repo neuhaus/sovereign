@@ -9,7 +9,7 @@ $ORIGIN {{ item }}.
 $TTL 300
 @       IN SOA  ns.{{ sovtest_domain }}. hostmaster.{{ sovtest_domain }}. 1 3600 600 86400 300
 @       IN NS   ns.{{ sovtest_domain }}.
-@       IN MX   10 mx
+@       IN MX   0 mx
 mx      IN A    {{ sovtest_ips.dns }}
 {% if item == 'dane-bad.test' %}
 _25._tcp.mx IN TLSA 3 1 1 {{ wrong }}
@@ -19,6 +19,6 @@ _25._tcp.mx IN TLSA 1 1 1 {{ real }}
 _25._tcp.mx IN TLSA 3 1 1 {{ real }}
 {% endif %}
 {% if item == 'dane-mixed.test' %}
-@       IN MX   20 mx2
+@       IN MX   10 mx2
 mx2     IN A    {{ sovtest_ips.dns }}
 {% endif %}
