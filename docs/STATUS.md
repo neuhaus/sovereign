@@ -21,7 +21,7 @@ points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages
 | 3 GitOps admin | done | `maildb` mirrors the inventory, keeps passwords changed by users, a new hash resets; several mail domains |
 | 4 Extended tests | done | DANE, disaster recovery onto an empty instance, weekly run against Testing |
 | 5 Documentation | done | README, `docs/ADMINISTRATION.md`, `docs/DISK-ENCRYPTION.md`, `docs/BACKUP.md`, `docs/MIGRATION.md`, `docs/ROLES.md` |
-| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a KVM server, see "Open". Open: step 5 (optional roles) |
+| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a hardware server, see "Open". Open: step 5 (optional roles) |
 | 6 Split setup | open | VPS gateway + home server over WireGuard; first check what the OpenVZ VPS allows (DNAT) |
 
 ## Roles in `site.yml` (in order)
@@ -158,15 +158,16 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   penalty: a wrong password can delay other users' webmail logins by up to 15
   seconds. Accepted, since only holders of the basic auth credentials get that
   far.
-- **Real servers:** a Debian 13 LXC, and the pilot: a Debian 13 KVM server
-  with 32 GB, a non-standard SSH port, a sudo user for Ansible, ClamAV, and
+- **Real servers:** a Debian 13 LXC, and the pilot: a Debian 13 server on
+  hardware (no VM) with 32 GB, a non-standard SSH port, a sudo user for Ansible, ClamAV, and
   restic repository and password sent by the backup host. Passed on the
   pilot: full runs without changes (about 280 s with pipelining, 570 s
   without), SSH port detection with `--tags`, SPF, DKIM, DMARC and reverse
   DNS at external verifiers (port25, mxtoolbox), inbound checks by Rspamd,
   lazy expunge including autoexpunge, listening ports and Unix sockets
   against the documentation (closed: Dovecot's default LMTP and indexer
-  sockets, open to every local user). Still to check there: a backup started
+  sockets, open to every local user), running processes (Dovecot's auth
+  workers no longer as root). Still to check there: a backup started
   by the backup host through the reverse tunnel, clients (webmail,
   autoconfig, app password, CalDAV), a second user and a second domain,
   reboot, LUKS remote unlock, the migration guide.

@@ -2,6 +2,7 @@
 
 import json
 import pathlib
+import re
 import time
 
 import pytest
@@ -278,6 +279,17 @@ def connects(host, user, port, address="127.0.0.1"):
 def test_only_their_users_reach_loopback_ports(host, port, allowed, refused):
     assert {u: connects(host, u, port) for u in allowed} == {u: True for u in allowed}
     assert {u: connects(host, u, port) for u in refused} == {u: False for u in refused}
+
+
+def test_auth_workers_run_without_root(host, sovtest_vars):
+    # They check passwords and read the mail database; root is only for PAM.
+    host.run("doveadm auth test alice@%s wrong-password", sovtest_vars["sovtest_domain"])
+    pids = host.check_output("pgrep -f '^dovecot/auth -w'").split()
+    assert pids, "no auth worker after a login"
+    for pid in pids:
+        status = host.check_output("cat /proc/%s/status", pid)
+        assert re.search(r"^Uid:\s+(\d+)", status, re.M).group(1) == host.check_output("id -u dovecot")
+        assert re.search(r"^CapEff:\s+(\S+)", status, re.M).group(1) == "0000000000000000"
 
 
 def connects_unix(host, user, path):

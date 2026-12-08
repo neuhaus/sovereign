@@ -276,9 +276,13 @@ service indexer {
 }
 
 # Password checks (Argon2id, 64 MiB each) at most this many at a time; the
-# rest wait in the queue (dovecot_auth_worker_limit).
+# rest wait in the queue (dovecot_auth_worker_limit). Not as root, Dovecot's
+# default, which only PAM and /etc/shadow need: the workers read the mail
+# database through its group (Dovecot sets only the listed groups).
 service auth-worker {
   process_limit = {{ dovecot_auth_worker_limit }}
+  user = dovecot
+  extra_groups = {{ dovecot_maildb_group }}
 }
 
 # SMTP AUTH for Postfix submission.
