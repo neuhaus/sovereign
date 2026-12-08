@@ -27,9 +27,22 @@
     owner: root
     group: adm
     # 0755 like Debian's /var/log/nginx: the workers (www-data) reopen the
-    # files themselves after rotation and must reach them. The files stay
-    # 0640 www-data:adm.
+    # files themselves after rotation and must reach them.
     mode: "0755"
+
+# The access log holds client addresses and URLs with mail addresses (DAV).
+# nginx's master (root) would create the files 0644 at its first start, and
+# logrotate's mode applies only from the first rotation on.
+- name: Create the log files readable only by adm
+  ansible.builtin.file:
+    path: "{{ nginx_log_dir }}/{{ item }}"
+    state: touch
+    owner: www-data
+    group: adm
+    mode: "0640"
+    access_time: preserve
+    modification_time: preserve
+  loop: [access.log, error.log]
 
 - name: Rotate the logs
   ansible.builtin.template:

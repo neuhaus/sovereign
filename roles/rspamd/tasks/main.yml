@@ -93,6 +93,13 @@
     label: "{{ item.dest }}"
   notify: Rspamd configuration changed
 
+# Written by the package's first start, before logging.inc sends the log to
+# the journal; mail logs are kept in one place, with one retention.
+- name: Remove the log file of Rspamd's first start
+  ansible.builtin.file:
+    path: /var/log/rspamd/rspamd.log
+    state: absent
+
 # Debian's controller (web UI, learning) password is "q1". Access from
 # localhost needs no password (secure_ip), which covers rspamc, Dovecot's
 # learning scripts and an SSH tunnel; replace q1 with the hash of a random

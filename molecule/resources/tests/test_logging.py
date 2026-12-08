@@ -5,6 +5,8 @@ sites, which log to /var/log/nginx/sovereign (30 days, compressed from the
 second day on).
 """
 
+import pytest
+
 testinfra_hosts = ["mail"]
 
 NGINX_LOGS = "/var/log/nginx/sovereign"
@@ -36,6 +38,7 @@ def test_rspamd_logs_to_the_journal(host):
     assert 'type = "console"' in host.check_output("rspamadm configdump logging")
     host.check_output("systemctl restart rspamd")
     assert host.check_output("journalctl -u rspamd --since -1min --no-pager -o cat")
+    assert not host.file("/var/log/rspamd/rspamd.log").exists, "the log of the package's first start is left"
 
 
 def test_fail2ban_logs_to_the_journal(host):
@@ -46,6 +49,13 @@ def test_nginx_logs_to_its_directory(host):
     marker = "/sovtest-logging-%s" % host.check_output("date +%s%N")
     host.run("curl -s -o /dev/null http://127.0.0.1%s", marker)
     assert marker in host.file(NGINX_LOGS + "/access.log").content_string
+
+
+@pytest.mark.parametrize("name", ["access.log", "error.log"])
+def test_nginx_logs_only_for_adm(host, name):
+    # Client addresses and URLs with mail addresses (DAV), from the start.
+    log = host.file(NGINX_LOGS + "/" + name)
+    assert (log.user, log.group, log.mode) == ("www-data", "adm", 0o640)
 
 
 def test_nginx_rotation_compresses_from_the_second_day(host):
