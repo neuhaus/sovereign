@@ -6,6 +6,10 @@
   become: true
   gather_facts: true
   tasks:
+    # Sets sovereign_debian_track, which openssh's package task reads.
+    - name: Apply the preflight role
+      ansible.builtin.import_role:
+        name: preflight
     - name: Apply the openssh role
       ansible.builtin.import_role:
         name: openssh
