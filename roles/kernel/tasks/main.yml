@@ -23,7 +23,6 @@
     owner: root
     group: root
     mode: "0644"
-  notify: Kernel settings changed
 
 # A container shares the host's kernel and can't change its settings; the
 # file is still written, for a later move to a VM or a real server.
@@ -32,3 +31,25 @@
   register: kernel_container
   changed_when: false
   failed_when: false
+
+# Compared with the running kernel on every run, not applied by a handler:
+# a run that fails after writing the file never runs its handlers, and the
+# next one finds the file unchanged, so the kernel would keep its defaults
+# until the next reboot.
+- name: Read the running kernel's settings
+  ansible.builtin.command:
+    argv: "{{ ['sysctl', '--values'] + (kernel_sysctl | list) }}"
+  register: kernel_sysctl_live
+  changed_when: false
+  check_mode: false
+  when: kernel_container.rc != 0
+
+# sysctl --load fails on a key the running kernel doesn't know, instead of
+# skipping it silently like systemd-sysctl.
+- name: Apply kernel settings
+  ansible.builtin.command:
+    argv: [sysctl, --quiet, --load, /etc/sysctl.d/90-sovereign.conf]
+  changed_when: true
+  when:
+    - kernel_container.rc != 0
+    - kernel_sysctl_live.stdout_lines != (kernel_sysctl.values() | map('string') | list)

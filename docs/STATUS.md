@@ -167,7 +167,10 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   lazy expunge including autoexpunge, listening ports and Unix sockets
   against the documentation (closed: Dovecot's default LMTP and indexer
   sockets, open to every local user), running processes (Dovecot's auth
-  workers no longer as root). Still to check there: a backup started
+  workers no longer as root). Found there: the kernel settings were written
+  but never applied, because the first run failed before its handlers ran;
+  the role now compares them with the running kernel on every run, and
+  `force_handlers` runs handlers after a failed task. Still to check there: a backup started
   by the backup host through the reverse tunnel, clients (webmail,
   autoconfig, app password, CalDAV), a second user and a second domain,
   reboot, LUKS remote unlock, the migration guide.
