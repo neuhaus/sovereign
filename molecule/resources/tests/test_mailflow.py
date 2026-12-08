@@ -368,6 +368,41 @@ def test_full_text_search_finds_new_mail(host, client, ctx):
     assert found.strip(), "doveadm search returned nothing"
 
 
+def test_deleted_mail_can_be_restored(host, ctx):
+    # Lazy expunge: mail deleted for good waits in the hidden EXPUNGED
+    # mailbox, outside the quota, with its deletion as the saved date.
+    user, subject = ctx["alice"], unique("lazy")
+
+    def doveadm(command, *args):
+        return host.check_output("doveadm " + command + " -u %s " + " ".join(["%s"] * len(args)), user, *args)
+
+    def messages():
+        line = next(l for l in doveadm("quota get").splitlines() if "MESSAGE" in l)
+        return int(line.split()[-3])
+
+    before = messages()
+    doveadm("mailbox create", "lazytest")
+    host.check_output("printf 'Subject: %%s\\n\\nx\\n' %s | doveadm save -u %s -m lazytest", subject, user)
+    assert messages() == before + 1
+    time.sleep(2)
+    started = int(host.check_output("date +%%s"))
+    doveadm("expunge", "mailbox", "lazytest", "subject", subject)
+    doveadm("mailbox delete", "lazytest")
+
+    saved = doveadm("fetch", "date.saved", "mailbox", "EXPUNGED", "subject", subject)
+    assert saved, "the deleted mail is not in EXPUNGED"
+    assert int(host.check_output("date -d %s +%%s", saved.split(": ", 1)[1])) >= started, "retention starts at deletion"
+    assert "EXPUNGED" not in doveadm("mailbox list").split()
+    assert messages() == before, "EXPUNGED counts against the quota"
+
+    doveadm("move", "INBOX", "mailbox", "EXPUNGED", "subject", subject)
+    assert doveadm("search", "mailbox", "INBOX", "subject", subject)
+    # Clean up for good: from INBOX it goes to EXPUNGED again, and from there out.
+    doveadm("expunge", "mailbox", "INBOX", "subject", subject)
+    doveadm("expunge", "mailbox", "EXPUNGED", "subject", subject)
+    assert not doveadm("search", "mailbox", "EXPUNGED", "subject", subject)
+
+
 def test_vmail_permissions(host):
     assert host.file("/var/vmail").user == "vmail"
     assert host.file("/var/vmail").mode == 0o700

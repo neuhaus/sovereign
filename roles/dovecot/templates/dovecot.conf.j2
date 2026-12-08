@@ -114,17 +114,45 @@ namespace inbox {
     auto = subscribe
     fts_autoindex = no
   }
+{% if dovecot_lazy_expunge_days | int > 0 %}
+  # Lazy expunge (below): hidden from the user (no lookup right), not
+  # counted in the quota, emptied after the retention.
+  mailbox EXPUNGED {
+    mailbox_autoexpunge = {{ dovecot_lazy_expunge_days | int }}d
+    fts_autoindex = no
+    quota_ignore = yes
+    acl owner {
+      rights = rwstipekxa
+    }
+  }
+{% endif %}
 }
 
 mail_plugins {
   mail_crypt = yes
   quota = yes
+{% if dovecot_lazy_expunge_days | int > 0 %}
+  lazy_expunge = yes
+  acl = yes
+{% endif %}
 {% if dovecot_fts_enabled %}
   fts = yes
   fts_flatcurve = yes
 {% endif %}
 }
 
+{% if dovecot_lazy_expunge_days | int > 0 %}
+# --- Lazy expunge -------------------------------------------------------------
+# Mail deleted for good (Trash emptied, or expunged by a client) goes to the
+# hidden mailbox EXPUNGED first, once per message even if it was copied.
+# Restoring: docs/ADMINISTRATION.md.
+lazy_expunge_mailbox = EXPUNGED
+lazy_expunge_only_last_instance = yes
+acl_driver = vfile
+# autoexpunge needs each mail's save date cached (Maildir).
+mail_always_cache_fields = date.save
+
+{% endif %}
 # --- Quota (per mailbox: quota_storage_size from the userdb) ------------------
 # Over the limit, saving fails and delivery is refused, so the sender gets a
 # bounce. IMAP clients can show the usage (GETQUOTAROOT).

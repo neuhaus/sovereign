@@ -41,6 +41,16 @@ Run it again after every change to `passwords.yml`. A password whose hash in the
 
 Removing or disabling a mailbox ends its login and its mail delivery, and the playbook disconnects its open sessions, including webmail sessions (Roundcube logs in to IMAP for each request). **A removed mailbox's mail stays on disk** in `/var/vmail/<domain>/<user>`, and in the backups until retention removes it; delete the directory if the mail should go.
 
+## Restoring deleted mail
+
+Mail deleted for good, by emptying Trash or by a client that expunges directly, stays in a hidden mailbox `EXPUNGED` for `dovecot_lazy_expunge_days` (1 by default; 0 turns this off). Users do not see it; you can list and restore it:
+
+    doveadm fetch -u alice@example.org "uid date.saved hdr.subject" mailbox EXPUNGED ALL
+    doveadm move -u alice@example.org INBOX mailbox EXPUNGED uid 17          # or: subject "...", ALL
+    doveadm expunge -u alice@example.org mailbox EXPUNGED ALL                # delete it for good now
+
+Older mail is in the backups ([BACKUP.md](BACKUP.md)). How the retention is counted: [ROLES.md](ROLES.md#dovecot).
+
 ## Passwords
 
 Users change their main password in the webmail, under Settings. Ansible does not touch that password afterwards. A new password needs at least 12 characters (`roundcube_password_minimum_length`). The password service on the server checks this too, not only the webmail form. Hashes you put into the inventory are not checked.

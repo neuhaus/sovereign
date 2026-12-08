@@ -172,6 +172,8 @@ The metrics port (9900) listens only on loopback without `monitoring_sources`, a
 
 **At most 4 auth workers** (`dovecot_auth_worker_limit`) check passwords. Each Argon2id check takes 64 MiB for about 55 ms, so Dovecot's default of one worker per waiting login let a burst of logins start 20 and more, over 1 GB. With 4, the peak stays near 250 MB; further logins wait in line; the CPU is the limit anyway (about 36 checks per second on the two-core test VM).
 
+**Lazy expunge** (`dovecot_lazy_expunge_days`) catches what the backups miss, mail that arrived and was deleted between two of them, and restores without restic. A deleted message is kept once even if it was copied (`lazy_expunge_only_last_instance`; Maildir hard-links copies). `EXPUNGED` has no lookup right, so clients do not list it, and does not count against the quota. Its saved date is the moment of deletion, so the retention starts then; Dovecot expunges older mail when the user's next IMAP or POP3 session ends or after the next delivery to them, so mail stays at least the retention and longer for a user who is idle. Users should know that deleted mail is kept that long.
+
 **A generic authentication socket** (`auth-external`, group `dovecot-auth`) lets local services check logins by joining the group. Dovecot does not need to know about them, and no role order depends on it.
 
 ## radicale

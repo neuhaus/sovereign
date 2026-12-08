@@ -51,6 +51,11 @@ dovecot_fts_enabled: true
 dovecot_fts_indexer_processes: 1
 dovecot_fts_indexer_memory: 512M
 
+# Mail deleted for good stays this many days in a hidden mailbox, so that it
+# can be restored (docs/ADMINISTRATION.md#restoring-deleted-mail); 0 deletes
+# it at once.
+dovecot_lazy_expunge_days: 1
+
 # Train Rspamd when users move mail into or out of Junk (IMAPSieve).
 dovecot_spam_learning: true
 dovecot_sieve_global_dir: /etc/dovecot/sieve
