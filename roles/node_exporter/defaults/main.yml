@@ -1,8 +1,9 @@
 ---
-# Listen address of the exporter. The firewall (nftables role) only lets the
-# hosts in `monitoring_sources` reach this port, and the sandbox drops every
-# other address itself (IPAddressAllow).
-node_exporter_listen_address: ":9100"
+# Listen address of the exporter. Without monitoring_sources nobody outside
+# needs it, so only on loopback; with them on all addresses, where the
+# firewall (nftables role) lets only those hosts reach the port and the
+# sandbox drops every other address itself (IPAddressAllow).
+node_exporter_listen_address: "{{ ':9100' if (monitoring_sources | default([])) | length > 0 else '127.0.0.1:9100' }}"
 
 # *.prom files here become metrics, e.g. the time of the last backup.
 node_exporter_textfile_dir: /var/lib/prometheus/node-exporter

@@ -1,0 +1,18 @@
+---
+# Run by test_monitoring.py: render the node exporter's arguments with other
+# variables into a file, without touching the running exporter.
+- name: Render the node exporter's arguments
+  hosts: mailservers
+  gather_facts: false
+  tasks:
+    - name: Load the role's defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../../roles/node_exporter/defaults/main.yml"
+
+    - name: Render the arguments
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../../../roles/node_exporter/templates/prometheus-node-exporter.j2"
+        dest: /var/tmp/sovtest-node-exporter
+        owner: root
+        group: root
+        mode: "0600"

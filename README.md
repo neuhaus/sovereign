@@ -114,7 +114,7 @@ Network ports
 | TCP 587 | Mail submission with STARTTLS |
 | TCP 993 | IMAP over TLS |
 | TCP 4190 | ManageSieve (filters), only with `managesieve_external: true`; otherwise loopback only, for Roundcube |
-| TCP 9100, 9900 | Metrics, only from `monitoring_sources` |
+| TCP 9100, 9900 | Metrics, only from `monitoring_sources`; without them loopback only |
 | UDP 68, 546 | DHCP and DHCPv6 client, if the network uses DHCP |
 | TCP/UDP 53 | Let's Encrypt's DNS-01 check, only with `certbot_challenge: dns` and only while certbot runs |
 

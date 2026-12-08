@@ -11,7 +11,7 @@ import time
 import pytest
 import yaml
 
-from conftest import sandbox_props, skip_without_restic, without_restic
+from conftest import run_playbook, sandbox_props, skip_without_restic, without_restic
 
 testinfra_hosts = ["mail"]
 
@@ -131,6 +131,20 @@ def test_node_exporter_reports_the_real_disk(host):
     assert m, "no size for /"
     real = int(host.check_output("df -B1 --output=size / | tail -1").strip())
     assert abs(float(m.group(1)) - real) <= real * 0.01, (m.group(1), real)
+
+
+@pytest.mark.parametrize(
+    "variables, expected",
+    [({"monitoring_sources": []}, "127.0.0.1:9100"), ({"monitoring_sources": ["192.0.2.1"]}, ":9100")],
+)
+def test_node_exporter_listen_address(host, variables, expected):
+    # Without monitoring nobody outside needs the port: loopback only.
+    run_playbook(host, pathlib.Path(__file__).parent / "render_node_exporter_args.yml", variables)
+    try:
+        args = host.check_output("cat /var/tmp/sovtest-node-exporter")
+        assert re.search(r"--web\.listen-address=(\S+)", args).group(1) == expected
+    finally:
+        host.run("rm -f /var/tmp/sovtest-node-exporter")
 
 
 def test_node_exporter_drops_other_addresses_itself(host, sovtest_vars):
