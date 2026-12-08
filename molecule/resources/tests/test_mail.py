@@ -280,6 +280,27 @@ def test_only_their_users_reach_loopback_ports(host, port, allowed, refused):
     assert {u: connects(host, u, port) for u in refused} == {u: False for u in refused}
 
 
+def connects_unix(host, user, path):
+    """Whether user can connect to the Unix socket at path."""
+    probe = "import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])"
+    return host.run("runuser -u %s -- timeout 5 python3 -c %s %s", user, probe, path).rc == 0
+
+
+@pytest.mark.parametrize(
+    "path, allowed, refused",
+    [
+        # Dovecot's default LMTP listener would deliver past Rspamd and ClamAV.
+        ("/run/dovecot/lmtp", ["root"], ["nobody", "www-data", "vmail", "postfix"]),
+        ("/run/dovecot/indexer", ["root", "vmail"], ["nobody", "www-data"]),
+        # Postfix delivers through its own one, inside its chroot.
+        ("/var/spool/postfix/private/dovecot-lmtp", ["root", "postfix"], ["nobody", "www-data", "vmail"]),
+    ],
+)
+def test_only_their_users_reach_dovecot_sockets(host, path, allowed, refused):
+    assert [u for u in allowed if not connects_unix(host, u, path)] == []
+    assert [u for u in refused if connects_unix(host, u, path)] == []
+
+
 @pytest.mark.parametrize("unit, local_port", [("radicale", 5232), ("fail2ban", 53)])
 def test_service_cannot_connect_out(host, sovtest_vars, unit, local_port):
     # Only loopback: a process in the service's cgroup can't reach another

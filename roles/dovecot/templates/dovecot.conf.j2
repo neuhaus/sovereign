@@ -258,6 +258,21 @@ service lmtp {
     group = postfix
     mode = 0600
   }
+  # Dovecot's default listener (/run/dovecot/lmtp) is open to every local
+  # user, who could deliver into any mailbox past Rspamd and ClamAV. Nothing
+  # uses it: root only.
+  unix_listener lmtp {
+    mode = 0600
+  }
+}
+
+# Indexing requests come from the mail processes, which run as the mail
+# user; Dovecot's default lets every local user queue work for any mailbox.
+service indexer {
+  unix_listener indexer {
+    user = {{ dovecot_vmail_user }}
+    mode = 0600
+  }
 }
 
 # Password checks (Argon2id, 64 MiB each) at most this many at a time; the

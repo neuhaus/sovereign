@@ -164,7 +164,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   pilot: full runs without changes (about 280 s with pipelining, 570 s
   without), SSH port detection with `--tags`, SPF, DKIM, DMARC and reverse
   DNS at external verifiers (port25, mxtoolbox), inbound checks by Rspamd,
-  lazy expunge including autoexpunge. Still to check there: a backup started
+  lazy expunge including autoexpunge, listening ports and Unix sockets
+  against the documentation (closed: Dovecot's default LMTP and indexer
+  sockets, open to every local user). Still to check there: a backup started
   by the backup host through the reverse tunnel, clients (webmail,
   autoconfig, app password, CalDAV), a second user and a second domain,
   reboot, LUKS remote unlock, the migration guide.

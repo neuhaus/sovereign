@@ -174,6 +174,8 @@ The metrics port (9900) listens only on loopback without `monitoring_sources`, a
 
 **Lazy expunge** (`dovecot_lazy_expunge_days`) catches what the backups miss, mail that arrived and was deleted between two of them, and restores without restic. A deleted message is kept once even if it was copied (`lazy_expunge_only_last_instance`; Maildir hard-links copies). `EXPUNGED` has no lookup right, so clients do not list it, and does not count against the quota. Its saved date is the moment of deletion, so the retention starts then; Dovecot expunges older mail when the user's next IMAP or POP3 session ends or after the next delivery to them, so mail stays at least the retention and longer for a user who is idle. Users should know that deleted mail is kept that long.
 
+**Local sockets:** Dovecot's defaults open several sockets in `/run/dovecot` to every local user. Two of them are closed: the default LMTP listener (root only), through which any local process could deliver into any mailbox past Rspamd and ClamAV, while Postfix uses its own in its chroot; and the indexer (the mail user only). The others stay as they are: Dovecot itself refuses userdb lookups and listings to clients it did not start (`auth-userdb`), and the rest answer only DNS lookups or unused URLAUTH requests.
+
 **A generic authentication socket** (`auth-external`, group `dovecot-auth`) lets local services check logins by joining the group. Dovecot does not need to know about them, and no role order depends on it.
 
 ## radicale
