@@ -38,7 +38,12 @@ def rebooted(host):
             break
     else:
         pytest.fail("the instance did not come back within 10 minutes")
-    state = host.run("timeout 300 systemctl is-system-running --wait").stdout.strip()
+    # Right after boot systemd may not answer yet: an empty state, not a result.
+    state = ""
+    while not state and time.time() < deadline + 300:
+        state = host.run("timeout 300 systemctl is-system-running --wait").stdout.strip()
+        if not state:
+            time.sleep(5)
     return {"state": state, "failed": host.run("systemctl --failed --no-legend --plain").stdout}
 
 
