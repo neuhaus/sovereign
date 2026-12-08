@@ -156,6 +156,7 @@
   register: openssh_effective
   changed_when: false
   check_mode: false
+  tags: [always]
 
 - name: Assert that password logins are off
   ansible.builtin.assert:
@@ -168,7 +169,8 @@
     quiet: true
 
 # The firewall (nftables role) and fail2ban's sshd jail use the ports sshd
-# actually listens on, whatever the server was set up with: sshd -T lists
+# actually listens on, read on every run (tag always, so also before a run
+# with --tags nftables), whatever the server was set up with: sshd -T lists
 # each address and port (ListenAddress x Port; OpenSSH 10 writes the
 # keywords capitalised), and a cloud image may start
 # sshd through ssh.socket instead.
@@ -179,6 +181,7 @@
   changed_when: false
   failed_when: false
   check_mode: false
+  tags: [always]
 
 - name: Read the ports of ssh.socket
   ansible.builtin.command:
@@ -187,6 +190,7 @@
   changed_when: false
   check_mode: false
   when: openssh_socket_active.stdout == 'active'
+  tags: [always]
 
 - name: Record the SSH ports
   vars:
@@ -198,9 +202,11 @@
          | map('regex_replace', ' [(]Stream[)]$', '') | map('regex_replace', '^.*:', '') | map('int') | list }}
   ansible.builtin.set_fact:
     openssh_ports: "{{ (openssh_sshd_ports + openssh_socket_ports) | unique | sort }}"
+  tags: [always]
 
 - name: Assert that sshd listens somewhere
   ansible.builtin.assert:
     that: openssh_ports | length > 0
     fail_msg: "No SSH port found in sshd -T or ssh.socket; the firewall would lock you out."
     quiet: true
+  tags: [always]

@@ -3,6 +3,9 @@
 #
 # Settings: inventory/group_vars/mailservers.yml. Run with:
 #   ansible-playbook -i inventory site.yml
+# Each role has its name as a tag, for small changes (docs/ADMINISTRATION.md);
+# preflight and integrity always run, and so does openssh's reading of the SSH
+# ports, which the firewall needs.
 
 - name: Configure Sovereign mail servers
   hosts: mailservers
@@ -10,36 +13,61 @@
   gather_facts: true
   roles:
     - role: preflight
+      tags: [always]
     - role: kernel
+      tags: [kernel]
     - role: logging
+      tags: [logging]
     - role: openssh
+      tags: [openssh]
     - role: timesyncd
+      tags: [timesyncd]
     - role: unbound
+      tags: [unbound]
     - role: nftables
+      tags: [nftables]
     - role: nginx
+      tags: [nginx]
     - role: certbot
+      tags: [certbot]
     - role: maildb
+      tags: [maildb]
     - role: mta_sts
+      tags: [mta_sts]
     - role: autoconfig
+      tags: [autoconfig]
     - role: rspamd
+      tags: [rspamd]
     # After rspamd: its socket belongs to Rspamd's group. Before postfix, so
     # that no mail arrives before the scanner is ready.
     - role: clamav
+      tags: [clamav]
     - role: postfix
+      tags: [postfix]
     - role: dovecot
+      tags: [dovecot]
     - role: radicale
+      tags: [radicale]
     - role: roundcube
+      tags: [roundcube]
     # Copies mailboxes from an old server (docs/MIGRATION.md); idle otherwise.
     - role: migration
-    # Tagged so a test scenario can leave it out (no restic package in Testing).
+      tags: [migration]
     - role: restic
       tags: [restic]
     - role: fail2ban
+      tags: [fail2ban]
     - role: unattended_upgrades
+      tags: [unattended_upgrades]
     - role: systemd_timers
+      tags: [systemd_timers]
     - role: node_exporter
+      tags: [node_exporter]
     # After every role that creates a path a sandbox hides (/etc/restic,
     # /etc/dovecot...): restarts services that started before it existed.
     - role: sandbox_refresh
-    # Last: its database takes this run's changes as the new state.
+      tags: [sandbox_refresh]
+    # Last: its database takes this run's changes as the new state, also after
+    # a run with --tags, or the next daily check would report them.
     - role: integrity
+      tags: [always]

@@ -6,6 +6,16 @@ Domains, mailboxes, aliases and app passwords on the server follow `inventory/gr
 
 Entries no longer listed are removed, and manual changes in the mail database are reverted. Only the main passwords users set themselves are kept. A second run reports no changes.
 
+A full run checks everything, and after updates and larger changes it should. For the frequent small changes, `--tags` runs only the roles they concern:
+
+| Change | Run with |
+|---|---|
+| mailboxes, their passwords and app passwords, aliases | `--tags maildb,dovecot` (Dovecot disconnects revoked sessions) |
+| webmail logins (`roundcube_basic_auth_users`) | `--tags roundcube` |
+| shared calendars and address books | `--tags radicale` |
+
+Every role has its name as a tag. preflight, the reading of the SSH ports (which the firewall needs) and the integrity check run with any tags. A new domain touches the certificate, Postfix, Dovecot, Rspamd and more: run everything.
+
 ## Mailboxes
 
     mail_mailboxes:
