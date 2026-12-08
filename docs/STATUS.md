@@ -158,6 +158,14 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   far.
 - Real server: one Debian 13 LXC (no LUKS, no reboot test). Still to check
   there: LUKS remote unlock, the migration guide.
+- **Blocklist check (planned):** a daily timer that looks up the server's
+  sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
+  Mailspike, UCEPROTECT level 1 (not 2 and 3: those list the provider's
+  network), list configurable. Own script with dnspython (already installed),
+  not Debian's `rblcheck`: that counts any answer as a listing, also the error
+  codes 127.255.255.x ("query refused"), which gives false alarms. Mail to root
+  only when the result changes; a metric for the node exporter. Test with
+  Spamhaus' test entry 127.0.0.2.
 - Shared mail folders: not scheduled, see "Later" in [PLAN.md](PLAN.md).
 - Make roundcube, radicale and restic optional (`*_enabled`, decided, deferred).
   A `when:` on the role is not enough: its public defaults still reach other

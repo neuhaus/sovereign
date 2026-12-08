@@ -385,7 +385,7 @@ def test_deleted_mail_can_be_restored(host, ctx):
     host.check_output("printf 'Subject: %%s\\n\\nx\\n' %s | doveadm save -u %s -m lazytest", subject, user)
     assert messages() == before + 1
     time.sleep(2)
-    started = int(host.check_output("date +%%s"))
+    started = int(host.check_output("date +%s"))
     doveadm("expunge", "mailbox", "lazytest", "subject", subject)
     doveadm("mailbox delete", "lazytest")
 
