@@ -21,7 +21,7 @@ points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages
 | 3 GitOps admin | done | `maildb` mirrors the inventory, keeps passwords changed by users, a new hash resets; several mail domains |
 | 4 Extended tests | done | DANE, disaster recovery onto an empty instance, weekly run against Testing |
 | 5 Documentation | done | README, `docs/ADMINISTRATION.md`, `docs/DISK-ENCRYPTION.md`, `docs/BACKUP.md`, `docs/MIGRATION.md`, `docs/ROLES.md` |
-| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Open: step 4 (pilot on Debian 13), step 5 (optional roles) |
+| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a KVM server, see "Open". Open: step 5 (optional roles) |
 | 6 Split setup | open | VPS gateway + home server over WireGuard; first check what the OpenVZ VPS allows (DNAT) |
 
 ## Roles in `site.yml` (in order)
@@ -143,9 +143,11 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   (`molecule/testing/molecule.yml`: `ANSIBLE_SKIP_TAGS`, `restic_timer_jobs`,
   `sovtest_without_restic`) and skips the backup tests. Remove those settings
   once `apt-cache policy restic` on Testing shows a candidate again.
-- **clamav role untested:** CI on both releases; in a VM with 4 GiB, that
-  AppArmor accepts the local additions, that clamd works with
-  `MemoryDenyWriteExecute`, and clamd's memory peak in `test_load.py`.
+- **clamav role:** CI passes on both releases. On the pilot server AppArmor
+  enforces both profiles with the local additions (reads from home
+  directories refused, no DENIED entries otherwise), clamd runs with
+  `MemoryDenyWriteExecute` and finds EICAR through the socket; idle it holds
+  about 1 GB. Untested: the memory peak in a VM with 4 GiB (`test_load.py`).
 - **certbot_challenge: dns untested:** CI, and once against Let's Encrypt's
   staging server from a real server.
 - **systemd-resolved sockets on Testing:** systemd 262 adds
@@ -156,8 +158,16 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   penalty: a wrong password can delay other users' webmail logins by up to 15
   seconds. Accepted, since only holders of the basic auth credentials get that
   far.
-- Real server: one Debian 13 LXC (no LUKS, no reboot test). Still to check
-  there: LUKS remote unlock, the migration guide.
+- **Real servers:** a Debian 13 LXC, and the pilot: a Debian 13 KVM server
+  with 32 GB, a non-standard SSH port, a sudo user for Ansible, ClamAV, and
+  restic repository and password sent by the backup host. Passed on the
+  pilot: full runs without changes (about 280 s with pipelining, 570 s
+  without), SSH port detection with `--tags`, SPF, DKIM, DMARC and reverse
+  DNS at external verifiers (port25, mxtoolbox), inbound checks by Rspamd,
+  lazy expunge including autoexpunge. Still to check there: a backup started
+  by the backup host through the reverse tunnel, clients (webmail,
+  autoconfig, app password, CalDAV), a second user and a second domain,
+  reboot, LUKS remote unlock, the migration guide.
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
   Mailspike, UCEPROTECT level 1 (not 2 and 3: those list the provider's
