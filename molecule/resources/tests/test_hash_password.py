@@ -143,6 +143,22 @@ def test_copy_keeps_hashes_that_still_match(host, tool, mail):
         host.run("rm -f /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
 
 
+def test_copy_keeps_hashes_after_reindenting(host, tool):
+    # An editor or YAML tool that re-indents the file must not reset every
+    # password on the server.
+    host.check_output("printf '%%s' %s > /tmp/sovtest-plain.yml", INVENTORY)
+    try:
+        assert tool("file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml").rc == 0
+        host.check_output(
+            "python3 -c 'import sys, yaml; p = sys.argv[1]; d = yaml.safe_load(open(p));"
+            " yaml.safe_dump(d, open(p, \"w\"), sort_keys=False)' /tmp/sovtest-plain.yml"
+        )
+        result = tool("file /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+        assert "0 new, 3 unchanged" in result.stdout, result.stdout + result.stderr
+    finally:
+        host.run("rm -f /tmp/sovtest-plain.yml /tmp/sovtest-copy.yml")
+
+
 def test_file_unchanged_when_a_password_is_refused(host, tool):
     host.check_output("printf '%%s' %s > /tmp/sovtest-inventory.yml", INVENTORY.replace("correct horse battery", "short"))
     try:

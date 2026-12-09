@@ -174,10 +174,14 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   `force_handlers` runs handlers after a failed task. Reboot: back in 60 s
   with every service running and the kernel settings applied; freshclam's
   first update failed before Unbound answered, so it now waits for
-  `nss-lookup.target`. Webmail login and reading mail work. Still to check
-  there: a backup started by the backup host through the reverse tunnel,
-  clients (webmail sending, filters, autoconfig, app password, CalDAV), a
-  second user and a second domain, the migration guide. LUKS remote unlock
+  `nss-lookup.target`. Webmail login and reading mail work. Second mailbox
+  added with `tools/hash-password` and `--tags maildb,dovecot`: mail both
+  ways, and a sender address of the other mailbox is refused (553); found
+  there that re-indenting `passwords.yml` gave every password a new hash,
+  now matched by nesting order. Still to check there: a backup started by
+  the backup host through the reverse tunnel, clients (webmail sending,
+  filters, autoconfig, app password, CalDAV), a second domain, the
+  migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
