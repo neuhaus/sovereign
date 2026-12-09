@@ -1,6 +1,11 @@
 # {{ ansible_managed }}
 # Sandbox for freshclam (see docs/ROLES.md): as clamav, no capabilities,
 # writes only the signatures. No IP filter: the CDN's addresses change.
+[Unit]
+# Its first update right after boot fails while Unbound isn't answering yet.
+Wants=nss-lookup.target
+After=nss-lookup.target
+
 [Service]
 User=clamav
 Group=clamav

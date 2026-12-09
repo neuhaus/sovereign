@@ -154,6 +154,12 @@ def test_clamav_runs_unprivileged(host, unit):
         assert props.get("PrivateNetwork", "yes") == "yes" and props["RestrictAddressFamilies"] == "AF_UNIX", props
 
 
+def test_freshclam_waits_for_name_resolution(host):
+    # Otherwise its first update after boot fails before Unbound answers.
+    after = host.check_output("systemctl show -p After --value clamav-freshclam").split()
+    assert "nss-lookup.target" in after
+
+
 def test_postfix_capabilities(host):
     # Debian's set without CAP_CHOWN (no procmail, no /var/mail delivery).
     caps = host.check_output("systemctl show -p CapabilityBoundingSet --value postfix.service").split()

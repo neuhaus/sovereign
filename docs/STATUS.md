@@ -171,10 +171,14 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   world-readable until its first rotation). Found there: the kernel settings were written
   but never applied, because the first run failed before its handlers ran;
   the role now compares them with the running kernel on every run, and
-  `force_handlers` runs handlers after a failed task. Still to check there: a backup started
-  by the backup host through the reverse tunnel, clients (webmail,
-  autoconfig, app password, CalDAV), a second user and a second domain,
-  reboot, LUKS remote unlock, the migration guide.
+  `force_handlers` runs handlers after a failed task. Reboot: back in 60 s
+  with every service running and the kernel settings applied; freshclam's
+  first update failed before Unbound answered, so it now waits for
+  `nss-lookup.target`. Webmail login and reading mail work. Still to check
+  there: a backup started by the backup host through the reverse tunnel,
+  clients (webmail sending, filters, autoconfig, app password, CalDAV), a
+  second user and a second domain, the migration guide. LUKS remote unlock
+  can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
   Mailspike, UCEPROTECT level 1 (not 2 and 3: those list the provider's
