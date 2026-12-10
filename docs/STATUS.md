@@ -178,10 +178,13 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   added with `tools/hash-password` and `--tags maildb,dovecot`: mail both
   ways, and a sender address of the other mailbox is refused (553); found
   there that re-indenting `passwords.yml` gave every password a new hash,
-  now matched by nesting order. Still to check there: a backup started by
-  the backup host through the reverse tunnel, clients (webmail sending,
-  filters, autoconfig, app password, CalDAV), a second domain, the
-  migration guide. LUKS remote unlock
+  now matched by nesting order. Autoconfig, autodiscover (POST) and the
+  MTA-STS policy answer correctly from outside. Unattended upgrades run
+  twice a day with the intended origins; nothing was pending yet, so an
+  actual upgrade is still to be seen. Still to check there: a backup started by
+  the backup host through the reverse tunnel and a restore from it, alerts
+  against its real metrics, clients (webmail sending, filters, app password,
+  CalDAV), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
