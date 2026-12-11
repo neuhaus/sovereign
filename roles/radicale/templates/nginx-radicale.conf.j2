@@ -1,5 +1,14 @@
 # {{ ansible_managed }}
 # CalDAV/CardDAV (Radicale).
+
+# Radicale's web interface is off ([web] type = none). A browser would still
+# get a redirect from / to /.web and a placeholder page there, both telling
+# which server this is; CalDAV clients don't GET either.
+map "$request_method $uri" $sovereign_dav_no_page {
+    default 0;
+    "~^(GET|HEAD) /(\.web(/.*)?)?$" 1;
+}
+
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -9,9 +18,7 @@ server {
     include /etc/nginx/snippets/sovereign-wellknown.conf;
     client_max_body_size {{ radicale_max_body_size }};
 
-    # Radicale's web interface is off ([web] type = none); its placeholder
-    # page, which "/" redirects to, would tell anyone which server this is.
-    location ^~ /.web {
+    if ($sovereign_dav_no_page) {
         return 404;
     }
 

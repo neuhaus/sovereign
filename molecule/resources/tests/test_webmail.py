@@ -422,10 +422,9 @@ def test_service_discovery_redirects(client, ctx, path):
 
 @pytest.mark.parametrize("path", ["/", "/.web", "/.web/"])
 def test_no_page_without_login(client, ctx, path):
-    # The web interface is off; its placeholder would name the server software.
+    # The web interface is off; its redirect and placeholder would name the server software.
     result = dav(client, ctx, "GET", path)
-    assert "Radicale" not in result["body"], result
-    assert result["status"] == 404 or result["location"].endswith("/.web"), result
+    assert result["status"] == 404 and "Radicale" not in result["body"], result
 
 
 def test_propfind_requires_authentication(client, ctx):
