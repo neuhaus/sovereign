@@ -209,9 +209,18 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   Spamhaus refused the pilot's lookups over IPv6 (127.255.255.254, Rspamd's
   `DBL_BLOCKED_OPENRESOLVER`) and answered over IPv4; Unbound now prefers
   IPv4 upstream.
+  Webmail in a browser: 246 requests without basic auth (41 paths, six
+  methods) all 401; sending to port25's verifier: SPF, iprev, DKIM and DMARC
+  pass, TLS 1.3 with X25519MLKEM768 both ways, outbound over IPv6 with a
+  matching PTR; sender addresses of another mailbox or domain refused (553);
+  a Sieve rule from the webmail filed a test mail; moving to Junk and back
+  learned spam and ham. Roundcube lets users add identities with any
+  address; Postfix refuses them when sending, and limiting identities would
+  also stop users from adding their aliases.
   Still to check there: a webmail session without CSP reports, then
-  `roundcube_csp_enforce: true`; clients (webmail sending, filters, app
-  password), a second domain, the migration guide. LUKS remote unlock
+  `roundcube_csp_enforce: true`; a real password change through the webmail
+  and IMAP with the new one; an app password (and that it can't change the
+  main one), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
