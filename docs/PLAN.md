@@ -341,7 +341,7 @@ To settle when this is built:
 
 ### Webmail contacts from CardDAV
 
-Roundcube's Contacts are its own address book, separate from Radicale's. The RCMCardDAV plugin would show the CardDAV address books there, but Debian doesn't package it; a request upstream: [rcmcarddav#512](https://github.com/mstilkerich/rcmcarddav/issues/512). **Waits for** a Debian package (Debian packages only). Then: Roundcube logs in to Radicale with the session's credentials over loopback, the CSP's `connect-src` stays `'self'`, and tests cover a contact made in the webmail appearing over CardDAV and the other way round.
+Roundcube's Contacts are its own address book, separate from Radicale's. The RCMCardDAV plugin would show the CardDAV address books there, but Debian doesn't package it; a request upstream: [rcmcarddav#512](https://github.com/mstilkerich/rcmcarddav/issues/512). **Waits for** a Debian package (Debian packages only). Then: Roundcube's PHP logs in to Radicale with the session's credentials over loopback, which the firewall now allows only nginx, and tests cover a contact made in the webmail appearing over CardDAV and the other way round.
 
 ### Optional authoritative DNS
 
