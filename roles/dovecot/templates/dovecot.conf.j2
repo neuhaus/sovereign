@@ -11,6 +11,7 @@ protocols {
   sieve = yes
 }
 listen = {{ dovecot_listen }}
+hostname = {{ dovecot_hostname }}
 
 # --- TLS -------------------------------------------------------------------
 # No plaintext logins: IMAP on 143 requires STARTTLS first (auth_allow_cleartext

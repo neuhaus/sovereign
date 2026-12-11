@@ -193,6 +193,11 @@ def test_system_users_are_no_mail_recipients(host, sovtest_vars):
     assert host.check_output("python3 -c %s root@%s", script, hostname) == "250"
 
 
+def test_dovecot_uses_the_mail_hostname(host):
+    # LMTP's Received header would otherwise show the system hostname.
+    assert host.check_output("doveconf -h hostname") == host.check_output("postconf -h myhostname")
+
+
 def test_auth_workers_are_limited(host, peer, sovtest_vars):
     # 30 wrong passwords at once from dns (which fail2ban ignores): never more
     # than dovecot_auth_worker_limit (4) password checks, 64 MiB each.

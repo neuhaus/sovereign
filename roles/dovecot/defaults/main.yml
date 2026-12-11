@@ -2,6 +2,10 @@
 # Addresses Dovecot listens on (IPv4 and IPv6 wildcard by default).
 dovecot_listen: "*, ::"
 
+# Name in the Received header of delivered mail and in Sieve's replies; the
+# system hostname would show an internal name.
+dovecot_hostname: "{{ certbot_domains[0] }}"
+
 # Certificate (certbot role) used for IMAP and ManageSieve.
 dovecot_tls_cert_name: "{{ certbot_domains[0] }}"
 dovecot_tls_cert_file: "/etc/letsencrypt/live/{{ dovecot_tls_cert_name }}/fullchain.pem"

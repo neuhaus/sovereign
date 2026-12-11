@@ -198,6 +198,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   `quick_check`. Webmail CSP reports (still report-only): Roundcube's
   `eval` of AJAX responses, now allowed; two `connect-src` reports from the
   401 page, which has no script, so from the test browser's automation.
+  Dovecot's LMTP `Received` header showed the system hostname; it now uses
+  the mail hostname.
   Still to check there: a webmail session without CSP reports, then
   `roundcube_csp_enforce: true`; clients (webmail sending, filters, app password,
   CalDAV), a second domain, the migration guide. LUKS remote unlock
