@@ -218,7 +218,11 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   `sovereign-passwd`; the new password works in the webmail and from outside
   for IMAPS, SMTPS (TLS 1.3) and CalDAV/CardDAV, the old one is refused.
   An external post-quantum TLS scanner (gotpqc.com) rates the web endpoint
-  as post-quantum ready. Roundcube lets users add identities with any
+  as post-quantum ready.
+  From outside with OpenSSL 3.5, on 443, 993, 143, 465, 587 and 25: TLS 1.3,
+  AES-256-GCM, `X25519MLKEM768` by default and each other hybrid when offered
+  alone, `secp384r1` as the classic fallback, ECDSA P-384 signatures, plain
+  X25519 refused. ManageSieve (4190) is closed from outside, as configured. Roundcube lets users add identities with any
   address; Postfix refuses them when sending, and limiting identities would
   also stop users from adding their aliases.
   Still to check there: a webmail session without CSP reports, then
