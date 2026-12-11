@@ -194,8 +194,7 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   metrics keep the last attempt and only the backup host sees it at once.
   Restored on the server into a scratch directory: `/var/vmail` identical to
   the live one except the excluded FTS indexes, the database copies pass
-  `quick_check`. Still to check there: the backup host's own key and
-  schedule, clients (webmail sending, filters, app password,
+  `quick_check`. Still to check there: clients (webmail sending, filters, app password,
   CalDAV), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
