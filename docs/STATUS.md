@@ -196,7 +196,7 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   Restored on the server into a scratch directory: `/var/vmail` identical to
   the live one except the excluded FTS indexes, the database copies pass
   `quick_check`. Webmail CSP reports (still report-only): Roundcube's
-  `eval` of AJAX responses, now allowed; one `connect-src` report from the
+  `eval` of AJAX responses, now allowed; two `connect-src` reports from the
   401 page, which has no script, so from the test browser's automation.
   Still to check there: a webmail session without CSP reports, then
   `roundcube_csp_enforce: true`; clients (webmail sending, filters, app password,
