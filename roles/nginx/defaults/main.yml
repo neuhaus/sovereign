@@ -8,8 +8,10 @@ nginx_acme_webroot: /var/www/acme
 nginx_tls_cert_name: "{{ certbot_domains[0] }}"
 nginx_tls_cert_file: "/etc/letsencrypt/live/{{ nginx_tls_cert_name }}/fullchain.pem"
 nginx_tls_key_file: "/etc/letsencrypt/live/{{ nginx_tls_cert_name }}/privkey.pem"
-# AES-256 only: every browser and CalDAV/CardDAV client with TLS 1.3 has it.
-# Dovecot and Postfix keep AES-128 as well.
+# AES-256 only, as a safety margin against further cryptanalytic advances
+# (AES-128 has no known practical weakness). Costs nothing here: every browser
+# and CalDAV/CardDAV client with TLS 1.3 has it. Dovecot and Postfix keep
+# AES-128 as well.
 nginx_tls13_ciphersuites: TLS_AES_256_GCM_SHA384
 # Key exchange groups, best first: the post-quantum hybrids (ML-KEM with
 # X25519 or a NIST curve; TLS 1.3 only, OpenSSL 3.5), then P-384 for clients
