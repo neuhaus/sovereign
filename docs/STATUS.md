@@ -200,6 +200,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   401 page, which has no script, so from the test browser's automation.
   Dovecot's LMTP `Received` header showed the system hostname; it now uses
   the mail hostname.
+  Radicale's placeholder page ("Radicale works!" at `/.web`, where `/`
+  redirects) answered without login; nginx now returns 404 there.
   Still to check there: a webmail session without CSP reports, then
   `roundcube_csp_enforce: true`; clients (webmail sending, filters, app password,
   CalDAV), a second domain, the migration guide. LUKS remote unlock

@@ -9,6 +9,12 @@ server {
     include /etc/nginx/snippets/sovereign-wellknown.conf;
     client_max_body_size {{ radicale_max_body_size }};
 
+    # Radicale's web interface is off ([web] type = none); its placeholder
+    # page, which "/" redirects to, would tell anyone which server this is.
+    location ^~ /.web {
+        return 404;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:{{ radicale_port }};
         proxy_set_header Host $host;
