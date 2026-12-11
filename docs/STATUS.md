@@ -182,12 +182,19 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   MTA-STS policy answer correctly from outside. Unattended upgrades run
   twice a day with the intended origins; nothing was pending yet, so an
   actual upgrade is still to be seen. `monitoring/alerts.yml` in a Prometheus
-  scraping the pilot through an SSH tunnel: every metric the rules use exists
-  except the backup ones (no backup yet; `SovereignBackupNeverRan` pending), and
-  the only alert firing was a real finding: `screen`'s postinst creates an
-  unowned `screen-cleanup.service` link in `/usr/lib`, now expected. Still to
-  check there: a backup started by the backup host through the reverse tunnel
-  and a restore from it, the backup alerts after it, clients (webmail sending, filters, app password,
+  scraping the pilot through an SSH tunnel: every metric the rules use exists,
+  and the only alert firing was a real finding: `screen`'s postinst creates an
+  unowned `screen-cleanup.service` link in `/usr/lib`, now expected. Backup
+  through the reverse tunnel with repository and password sent on standard
+  input (the trigger script run through sudo, against a throwaway append-only
+  rest-server): first run creates the repository, `run` and `check` exit 0,
+  the metrics follow and the backup alerts clear; a wrong password ends with
+  exit code 12 and "cannot read the repository", before the job, so the
+  metrics keep the last attempt and only the backup host sees it at once.
+  Restored on the server into a scratch directory: `/var/vmail` identical to
+  the live one except the excluded FTS indexes, the database copies pass
+  `quick_check`. Still to check there: the backup host's own key and
+  schedule, clients (webmail sending, filters, app password,
   CalDAV), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
