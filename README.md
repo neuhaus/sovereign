@@ -126,7 +126,7 @@ Using it
 Mail clients mostly configure themselves through autoconfiguration. The login is always the full mail address. Clients, browsers included, need TLS 1.3, with post-quantum key exchange where they support it. Classic Outlook on Windows 10 doesn't have TLS 1.3; use Thunderbird or the webmail there.
 
 - **Webmail:** `https://mail.example.org`, first the basic auth credentials, then the mailbox login. Users change their password under Settings.
-- **Calendars and contacts:** `https://dav.example.org`, with the mail address and password. Shared collections are at `https://dav.example.org/shared/<name>/`.
+- **Calendars and contacts:** `https://dav.example.org`, with the mail address and password. Shared collections are at `https://dav.example.org/shared/<name>/`. The webmail's Contacts are a separate address book, not synchronized with these.
 - **Phones and other devices:** use an app password; it can be revoked on its own, and it does not work in the webmail.
 - **iPhone, iPad and Mac:** open `https://autoconfig.example.org/mail.mobileconfig` in Safari, then install the profile under Settings (on a Mac: System Settings, Profiles). It asks for the mail address and password; use an app password. Apple devices don't look up the autoconfiguration themselves.
 
