@@ -148,7 +148,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   enforces both profiles with the local additions (reads from home
   directories refused, no DENIED entries otherwise), clamd runs with
   `MemoryDenyWriteExecute` and finds EICAR through the socket; idle it holds
-  about 1 GB. Untested: the memory peak in a VM with 4 GiB (`test_load.py`).
+  about 1 GB. In a VM with 4 GiB on Debian 13 all 617 tests pass, including
+  the memory peak under concurrent load (`test_load.py`), reboot and time sync.
 - **certbot_challenge: dns untested:** CI, and once against Let's Encrypt's
   staging server from a real server.
 - **systemd-resolved sockets on Testing:** systemd 262 adds
