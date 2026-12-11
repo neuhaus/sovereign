@@ -1,7 +1,7 @@
 # Modernization status
 
 Working notes for the Debian 13 / Testing rebuild of Sovereign (branch
-`trixie-wip`): state per phase, decisions beyond the plan, findings and open
+`trixie`): state per phase, decisions beyond the plan, findings and open
 points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages.
 
 ## Phases

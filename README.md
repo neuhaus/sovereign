@@ -3,7 +3,7 @@ Sovereign
 
 Sovereign is a set of [Ansible](https://www.ansible.com/) playbooks that turn a small Debian server into a secure, low-maintenance mail server of your own, with webmail, calendars and contacts: SSH in every few weeks, and otherwise forget about it.
 
-> **Status:** rebuilt for Debian 13 "Trixie" and Debian Testing on the `trixie-wip` branch. All of it is tested in containers on both releases; so far it has run on one test server. Try it on one you can afford to lose. Progress: [docs/STATUS.md](docs/STATUS.md).
+> **Status:** rebuilt for Debian 13 "Trixie" and Debian Testing on the `trixie` branch. All of it is tested in containers on both releases; so far it has run on one test server. Try it on one you can afford to lose. Progress: [docs/STATUS.md](docs/STATUS.md).
 
 What you get
 ------------
@@ -44,7 +44,7 @@ Make sure this key works: the playbook turns off SSH password logins for the who
 
 **2. Configure.** On your computer:
 
-    git clone -b trixie-wip https://github.com/neuhaus/sovereign.git
+    git clone -b trixie https://github.com/neuhaus/sovereign.git
     cd sovereign
     pip install -r requirements.txt
 

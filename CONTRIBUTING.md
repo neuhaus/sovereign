@@ -4,7 +4,7 @@
 
 Make sure you agree with the license (GPLv3). See [LICENSE.md](./LICENSE.md) for details.
 
-Code on the `trixie-wip` branch targets Debian 13 "Trixie" and Debian Testing. Other distributions are not supported.
+Code on the `trixie` branch targets Debian 13 "Trixie" and Debian Testing. Other distributions are not supported.
 
 The current state of the rebuild, decisions that go beyond the modernization plan and known pitfalls are tracked in [docs/STATUS.md](docs/STATUS.md).
 

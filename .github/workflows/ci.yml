@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - master
-      - trixie-wip
+      - trixie
   pull_request:
   workflow_dispatch:
   # Weekly against Debian Testing, to catch upstream breakage early. GitHub runs
