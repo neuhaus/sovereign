@@ -184,7 +184,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   actual upgrade is still to be seen. `monitoring/alerts.yml` in a Prometheus
   scraping the pilot through an SSH tunnel: every metric the rules use exists,
   and the only alert firing was a real finding: `screen`'s postinst creates an
-  unowned `screen-cleanup.service` link in `/usr/lib`, now expected. Backup
+  unowned `screen-cleanup.service` link in `/usr/lib`, now expected (deployed,
+  the alert cleared). Backup
   through the reverse tunnel with repository and password sent on standard
   input (the trigger script run through sudo, against a throwaway append-only
   rest-server): first run creates the repository, `run` and `check` exit 0,
