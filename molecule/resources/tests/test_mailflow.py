@@ -161,7 +161,8 @@ def test_tls_p256_only_on_port_25(host, ctx, port):
 
 # TLS 1.3 suites: AES-GCM only (no ChaCha20, which BSI doesn't list; Postfix
 # would offer it without sovereign-openssl.cnf), the server's order wins, and
-# AES-128 stays for clients with nothing else, except on nginx (443).
+# AES-128 stays for clients with nothing else, except on nginx (443) and
+# Dovecot (993, 4190).
 @pytest.mark.parametrize(
     "offered, expected",
     [
@@ -176,7 +177,7 @@ def test_tls13_cipher_suites(host, ctx, port, offered, expected):
         "openssl s_client -connect 127.0.0.1:%s %s -ciphersuites %s -servername mail.%s </dev/null 2>/dev/null"
         " | grep -E '^New, TLSv1.3' || true" % (port, TLS_PORTS[port], offered, ctx["domain"])
     )
-    if port == 443 and expected == "TLS_AES_128_GCM_SHA256":
+    if port in (443, 993, 4190) and expected == "TLS_AES_128_GCM_SHA256":
         expected = None
     if expected:
         assert result == "New, TLSv1.3, Cipher is " + expected, result
