@@ -230,6 +230,11 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   password (check mode skips the comparison); an app password (and that it can't change the
   main one), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
+- **Outbound TLS policy, untested failure cases:** `sovereign-tls-policy`
+  answers TEMP for DNS failures and for an unreachable
+  postfix-mta-sts-resolver, and the resolver handles expired policies, as
+  ROLES.md describes; tests cover mixed MX sets, unusable TLSA records and
+  unsigned domains, but none of these three.
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
   Mailspike, UCEPROTECT level 1 (not 2 and 3: those list the provider's
