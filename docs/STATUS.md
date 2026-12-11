@@ -216,7 +216,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   a Sieve rule from the webmail filed a test mail; moving to Junk and back
   learned spam and ham. Password change in the webmail: written by
   `sovereign-passwd`; the new password works in the webmail and from outside
-  for IMAPS, SMTPS (TLS 1.3) and CalDAV/CardDAV, the old one is refused. Roundcube lets users add identities with any
+  for IMAPS, SMTPS (TLS 1.3) and CalDAV/CardDAV, the old one is refused.
+  An external post-quantum TLS scanner (gotpqc.com) rates the web endpoint
+  as post-quantum ready. Roundcube lets users add identities with any
   address; Postfix refuses them when sending, and limiting identities would
   also stop users from adding their aliases.
   Still to check there: a webmail session without CSP reports, then
