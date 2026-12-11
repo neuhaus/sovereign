@@ -26,6 +26,8 @@ integrity_usr_expected:
   - /usr/share/rspamd/www/css/bootstrap.min.css
   - /usr/share/rspamd/www/fonts/glyphicons-halflings-regular.*
   - /usr/share/rspamd/www/js/lib/*.min.js
+  # screen's postinst masks its init script for systemd (LP #1462692).
+  - /usr/lib/systemd/system/screen-cleanup.service
   - /usr/lib/udev/hwdb.bin
   - /usr/share/info/dir
   - /usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache

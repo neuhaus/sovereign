@@ -181,9 +181,13 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   now matched by nesting order. Autoconfig, autodiscover (POST) and the
   MTA-STS policy answer correctly from outside. Unattended upgrades run
   twice a day with the intended origins; nothing was pending yet, so an
-  actual upgrade is still to be seen. Still to check there: a backup started by
-  the backup host through the reverse tunnel and a restore from it, alerts
-  against its real metrics, clients (webmail sending, filters, app password,
+  actual upgrade is still to be seen. `monitoring/alerts.yml` in a Prometheus
+  scraping the pilot through an SSH tunnel: every metric the rules use exists
+  except the backup ones (no backup yet; `SovereignBackupNeverRan` pending), and
+  the only alert firing was a real finding: `screen`'s postinst creates an
+  unowned `screen-cleanup.service` link in `/usr/lib`, now expected. Still to
+  check there: a backup started by the backup host through the reverse tunnel
+  and a restore from it, the backup alerts after it, clients (webmail sending, filters, app password,
   CalDAV), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
