@@ -44,7 +44,7 @@ Root logins with a key stay as Debian sets them. The goal here is that no passwo
 
 ## unbound
 
-A local DNSSEC-validating resolver, because Postfix needs validated answers for DANE, and because public resolvers often rate-limit or filter DNS blocklist queries.
+A local DNSSEC-validating resolver, because Postfix needs validated answers for DANE, and because public resolvers often rate-limit or filter DNS blocklist queries. It asks authoritative servers over IPv4 where it can (`prefer-ip4`): blocklists judge IPv6 clients by their /64, which hosting providers share, and Spamhaus refuses those as an "open resolver" (Rspamd's `DBL_BLOCKED_OPENRESOLVER`), so its lists would silently stop working.
 
 The package's AppArmor profile, in enforce mode, confines Unbound's file access; a systemd drop-in adds the rest: no new privileges, no writable executable memory, a system call filter, kernel and namespace protections, and of the eight capabilities the profile allows only four. Unbound starts as root to bind port 53 and create its control socket, which Debian's `remote-control.conf` (a conffile) puts directly into `/run`, and switches to the `unbound` user before it handles any DNS traffic. Starting it as `unbound` would need that socket elsewhere, or no `unbound-control`.
 

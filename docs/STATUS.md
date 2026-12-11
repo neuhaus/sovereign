@@ -206,6 +206,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   a calendar and an address book, writing, reading and querying an event and
   a contact, deleting both; another user gets 403 for reading and writing.
   One wrong password banned the client at once (radicale jail), as intended.
+  Spamhaus refused the pilot's lookups over IPv6 (127.255.255.254, Rspamd's
+  `DBL_BLOCKED_OPENRESOLVER`) and answered over IPv4; Unbound now prefers
+  IPv4 upstream.
   Still to check there: a webmail session without CSP reports, then
   `roundcube_csp_enforce: true`; clients (webmail sending, filters, app
   password), a second domain, the migration guide. LUKS remote unlock

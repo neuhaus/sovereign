@@ -22,6 +22,11 @@ server:
     val-clean-additional: yes
     prefetch: yes
     prefetch-key: yes
+    # Blocklists judge IPv6 clients by their /64, which hosting providers
+    # share: Spamhaus answers queries from such a block with 127.255.255.254
+    # ("open resolver") and the same server's IPv4 ones correctly. IPv6
+    # stays the fallback.
+    prefer-ip4: yes
     # Serve stale answers briefly if authoritative servers are unreachable,
     # instead of failing mail delivery outright.
     serve-expired: yes

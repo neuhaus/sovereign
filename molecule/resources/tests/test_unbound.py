@@ -91,6 +91,11 @@ def test_unsigned_test_domain_is_insecure_not_bogus(host, sovtest_vars):
     assert " ad" not in flags
 
 
+def test_unbound_prefers_ipv4_upstream(host):
+    # DNS blocklists refuse queries from shared IPv6 blocks as "open resolver".
+    assert host.check_output("unbound-checkconf -o prefer-ip4") == "yes"
+
+
 def test_unbound_sandboxed(host):
     props = sandbox_props(
         host, "unbound", ["NoNewPrivileges", "ProtectSystem", "MemoryDenyWriteExecute", "RestrictNamespaces", "CapabilityBoundingSet"]
