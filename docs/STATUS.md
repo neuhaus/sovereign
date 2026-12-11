@@ -230,6 +230,12 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   password (check mode skips the comparison); an app password (and that it can't change the
   main one), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
+- **clamd on Testing in a VM:** with clamav 1.4.7 (Testing), kernel 7.3 and
+  AppArmor 5, socket-activated clamd exits at once ("Not listening on any
+  interfaces") and the converge hangs at the signature-age handler. Not
+  AppArmor (same in complain mode), and the socket path is right; CI's
+  Testing containers pass. Debian 13 in a VM is fine. Cause open; the VMs
+  are kept stopped on the lab host for debugging.
 - **Outbound TLS policy, untested failure cases:** `sovereign-tls-policy`
   answers TEMP for DNS failures and for an unreachable
   postfix-mta-sts-resolver, and the resolver handles expired policies, as
