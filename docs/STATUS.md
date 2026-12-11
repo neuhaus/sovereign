@@ -202,9 +202,13 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   the mail hostname.
   Radicale's placeholder page ("Radicale works!" at `/.web`, where `/`
   redirects) answered without login; nginx now answers GET on both with 404.
+  CalDAV and CardDAV from outside: discovery through `.well-known`, creating
+  a calendar and an address book, writing, reading and querying an event and
+  a contact, deleting both; another user gets 403 for reading and writing.
+  One wrong password banned the client at once (radicale jail), as intended.
   Still to check there: a webmail session without CSP reports, then
-  `roundcube_csp_enforce: true`; clients (webmail sending, filters, app password,
-  CalDAV), a second domain, the migration guide. LUKS remote unlock
+  `roundcube_csp_enforce: true`; clients (webmail sending, filters, app
+  password), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
   sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
