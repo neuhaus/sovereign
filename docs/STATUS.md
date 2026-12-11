@@ -83,8 +83,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 - OpenSSH >= 10.1 throttles failed logins itself ("drop connection ...
   penalty"); the fail2ban role counts those lines too.
 - postsrsd via socketmap rewrites the envelope sender of all foreign mail,
-  also when delivered locally (Return-Path shows the SRS address). Harmless,
-  but postsrsd 2's milter mode may be more precise: to check.
+  also when delivered locally (Return-Path shows the SRS address). Its milter
+  mode would skip mail to local domains, but decides before alias expansion,
+  so forwarding aliases would lose SRS; not used.
 - Outbound MTA-STS: `sovereign-tls-policy` (roles/mta_sts) answers Postfix's
   TLS policy lookups. Authenticated MX + TLSA: no entry (Postfix verifies
   DANE); otherwise postfix-mta-sts-resolver's answer; DNS failure or resolver
@@ -212,7 +213,6 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   must also remove what is already there, above all Roundcube's nginx site and
   PHP-FPM, which can write the mail database. Fresh installs with a role disabled
   need the disabled path to work when nothing was ever installed.
-- postsrsd milter mode (see findings).
 - Unbound: systemd-resolved is masked when present; check on real servers.
 - TLS signature algorithms: not pinned. With the ECDSA P-384 key the server
   signs with `ecdsa_secp384r1_sha384` on TLS 1.3 anyway; a pin in Postfix
