@@ -138,9 +138,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 ## Open
 
-- **restic is not in Debian Testing:** 0.19.1-1 is blocked from migrating
-  ("unsatisfiable Built-Using on golang-github-cespare-xxhash"). Not installed
-  from unstable. The Testing scenario leaves the restic role out
+- **restic is not in Debian Testing:** 0.20.0-1 is blocked from migrating
+  by its build dependency golang-github-backblaze-blazer (checked
+  2026-12-11). Not installed from unstable. The Testing scenario leaves the restic role out
   (`molecule/testing/molecule.yml`: `ANSIBLE_SKIP_TAGS`, `restic_timer_jobs`,
   `sovtest_without_restic`) and skips the backup tests. Remove those settings
   once `apt-cache policy restic` on Testing shows a candidate again.
@@ -259,8 +259,10 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 ## Testing
 
-- CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix), and
-  weekly against Testing once on the default branch.
+- CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix on
+  Debian 13 and Testing) on every push to `trixie`. The weekly run against
+  Testing fires only from the default branch, `master`, which has no
+  workflow yet: it hasn't run.
 - VM check by hand, not in CI: `mail` created with `incus init --vm` and 4 GiB
   of RAM. Needed for kernel settings, IP filters, AppArmor and the memory test
   (`test_load.py`).
