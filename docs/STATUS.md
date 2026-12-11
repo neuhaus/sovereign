@@ -195,7 +195,11 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   metrics keep the last attempt and only the backup host sees it at once.
   Restored on the server into a scratch directory: `/var/vmail` identical to
   the live one except the excluded FTS indexes, the database copies pass
-  `quick_check`. Still to check there: clients (webmail sending, filters, app password,
+  `quick_check`. Webmail CSP reports (still report-only): Roundcube's
+  `eval` of AJAX responses, now allowed; one `connect-src` report from the
+  401 page, which has no script, so from the test browser's automation.
+  Still to check there: a webmail session without CSP reports, then
+  `roundcube_csp_enforce: true`; clients (webmail sending, filters, app password,
   CalDAV), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's

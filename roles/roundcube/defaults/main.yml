@@ -45,14 +45,15 @@ roundcube_php_memory_limit: 256M
 roundcube_php_max_children: 5
 
 # Content-Security-Policy for the webmail. Roundcube needs inline scripts and
-# styles, so a nonce-based policy is not possible; this one still forbids
+# styles, so a nonce-based policy is not possible, and eval: its AJAX
+# responses carry code to run (response.exec in app.js). This one still forbids
 # plugins, foreign forms, framing by other sites and connections elsewhere.
 # img-src allows https: so that Roundcube's "show remote images" keeps
 # working. Until roundcube_csp_enforce is true it is only reported
 # (Content-Security-Policy-Report-Only): violations go to the journal
 # (journalctl -t nginx_csp) and nothing breaks.
 roundcube_csp: >-
-  default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+  default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self';
   frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self';
   form-action 'self'; report-uri /csp-report
