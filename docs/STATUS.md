@@ -214,12 +214,13 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   pass, TLS 1.3 with X25519MLKEM768 both ways, outbound over IPv6 with a
   matching PTR; sender addresses of another mailbox or domain refused (553);
   a Sieve rule from the webmail filed a test mail; moving to Junk and back
-  learned spam and ham. Roundcube lets users add identities with any
+  learned spam and ham. Password change in the webmail: written by
+  `sovereign-passwd`, new password works, the old one is refused. Roundcube lets users add identities with any
   address; Postfix refuses them when sending, and limiting identities would
   also stop users from adding their aliases.
   Still to check there: a webmail session without CSP reports, then
-  `roundcube_csp_enforce: true`; a real password change through the webmail
-  and IMAP with the new one; an app password (and that it can't change the
+  `roundcube_csp_enforce: true`; that a playbook run keeps the changed
+  password (check mode skips the comparison); an app password (and that it can't change the
   main one), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
 - **Blocklist check (planned):** a daily timer that looks up the server's
