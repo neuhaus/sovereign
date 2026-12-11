@@ -339,6 +339,10 @@ To settle when this is built:
 
 **Tests:** a member can read, write and delete; a non-member can neither see nor open the folder, also after being removed from the list; flags behave as decided; the folder is in the restic backup and comes back in the disaster recovery test.
 
+### Webmail contacts from CardDAV
+
+Roundcube's Contacts are its own address book, separate from Radicale's. The RCMCardDAV plugin would show the CardDAV address books there, but Debian doesn't package it; a request upstream: [rcmcarddav#512](https://github.com/mstilkerich/rcmcarddav/issues/512). **Waits for** a Debian package (Debian packages only). Then: Roundcube logs in to Radicale with the session's credentials over loopback, the CSP's `connect-src` stays `'self'`, and tests cover a contact made in the webmail appearing over CardDAV and the other way round.
+
 ### Optional authoritative DNS
 
 Today the mail domains' records live with the owner's DNS provider, and the values the server generates (DKIM keys, the TLSA hash, the MTA-STS policy id) are copied there by hand. An authoritative DNS server on the server would publish them itself: TLSA would follow the certificate, a key rotation could run in the right order on its own, and DNSSEC, which incoming DANE needs, would no longer depend on the provider offering it. Optional, and recommended only to owners who can handle a DS record at their registrar.
