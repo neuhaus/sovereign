@@ -49,15 +49,15 @@ roundcube_php_max_children: 5
 # responses carry code to run (response.exec in app.js). This one still forbids
 # plugins, foreign forms, framing by other sites and connections elsewhere.
 # img-src allows https: so that Roundcube's "show remote images" keeps
-# working. Until roundcube_csp_enforce is true it is only reported
-# (Content-Security-Policy-Report-Only): violations go to the journal
-# (journalctl -t nginx_csp) and nothing breaks.
+# working. Enforced; violations are also reported to the journal
+# (journalctl -t nginx_csp). roundcube_csp_enforce: false only reports them
+# (Content-Security-Policy-Report-Only), for example to try a plugin.
 roundcube_csp: >-
   default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self';
   frame-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self';
   form-action 'self'; report-uri /csp-report
-roundcube_csp_enforce: false
+roundcube_csp_enforce: true
 # Loopback port of the internal server that answers the CSP reports.
 roundcube_csp_sink_port: 8471
 # PHP-FPM socket for the Roundcube pool. /run/php is handed to root by the

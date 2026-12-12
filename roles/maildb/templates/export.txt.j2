@@ -1,6 +1,9 @@
 {% set rows = [] %}
 {% for domain in maildb_domains %}
 {% set _ = rows.append('domain|' ~ domain) %}
+{% for name in maildb_domain_spellings[domain] | default([domain]) | union([domain]) %}
+{% set _ = rows.append('name|' ~ name ~ '|' ~ domain) %}
+{% endfor %}
 {% endfor %}
 {% for mailbox in maildb_mailboxes %}
 {% set _ = rows.append('mailbox|' ~ mailbox.address ~ '|' ~ mailbox.password ~ '|' ~ (mailbox.quota_mb | default(0) | int) ~ '|' ~ (1 if mailbox.enabled | default(true) | bool else 0)) %}

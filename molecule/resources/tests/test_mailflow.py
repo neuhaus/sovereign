@@ -317,6 +317,18 @@ def test_outbound_smtputf8_mail_is_dkim_signed(host, client, ctx, sink):
     assert client("dkim-verify", message["data"], record)["ok"]
 
 
+# RFC 5322 (3.6.3): Bcc: must not reach the recipients. Mail clients remove
+# it, and Postfix's cleanup removes Bcc: and Resent-Bcc: in any case.
+def test_bcc_header_removed_on_submission(client, ctx, sink):
+    subject = unique("bcc")
+    # As bob: alice's messages already come close to the test rate limit.
+    sent = client("submit", ctx["mail_ip"], ctx["bob"], BOB, ctx["bob"], "someone@" + ctx["external"], subject, "bcc")
+    assert sent["ok"], sent
+    raw = base64.b64decode(sink()["data"]).decode(errors="replace")
+    head = raw.split("\r\n\r\n", 1)[0].lower()
+    assert subject in raw and "\r\nbcc:" not in head and "\r\nresent-bcc:" not in head and "hidden" not in head, head
+
+
 # rspamd_symbol_scores replaces Rspamd's weights (Molecule sets 0.5 for
 # FROM_NEEDS_ENCODING, Rspamd's own is 1.0).
 def test_rspamd_symbol_scores(host):

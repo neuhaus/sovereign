@@ -56,10 +56,14 @@ def message(frm, to, subject, kind="plain"):
 
     kind: plain, long (enough tokens for Bayes), exe, zip-exe, eicar (the
     antivirus test file, under a name the attachment policy allows), data
-    (a harmless attachment that goes to the virus scanner).
+    (a harmless attachment that goes to the virus scanner), bcc (Bcc: and
+    Resent-Bcc: header fields, which the server must remove).
     """
     m = EmailMessage()
     m["From"], m["To"], m["Subject"] = frm, to, subject
+    if kind == "bcc":
+        m["Bcc"] = "hidden-" + subject + "@example.net"
+        m["Resent-Bcc"] = "hidden2-" + subject + "@example.net"
     m["Message-ID"] = f"<{subject}@sovtest.example>"
     m["Date"] = email.utils.formatdate()
     if kind == "long":

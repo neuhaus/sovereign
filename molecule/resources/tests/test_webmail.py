@@ -107,11 +107,11 @@ def webmail_headers(host, ctx, extra=""):
     return sent
 
 
-def test_webmail_csp_reported_not_enforced(host, ctx):
-    # Report-only until roundcube_csp_enforce: violations are logged, nothing breaks.
+def test_webmail_csp_enforced(host, ctx):
+    # Enforced (roundcube_csp_enforce); violations are reported as well.
     sent = webmail_headers(host, ctx)
-    assert "content-security-policy" not in sent, sent
-    [policy] = sent["content-security-policy-report-only"]
+    assert "content-security-policy-report-only" not in sent, sent
+    [policy] = sent["content-security-policy"]
     assert policy.startswith("default-src 'self';"), policy
     for directive in ("object-src 'none'", "frame-ancestors 'self'", "img-src 'self' data: blob: https:", "report-uri /csp-report"):
         assert directive in policy, policy

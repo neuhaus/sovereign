@@ -226,8 +226,17 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   X25519 refused. ManageSieve (4190) is closed from outside, as configured. Roundcube lets users add identities with any
   address; Postfix refuses them when sending, and limiting identities would
   also stop users from adding their aliases.
-  Still to check there: a webmail session without CSP reports, then
-  `roundcube_csp_enforce: true`; that a playbook run keeps the changed
+  A webmail session (mail, search, compose, address book, settings) gave
+  no CSP reports, so the policy is now enforced by default (deployed there).
+  The deployment of schema version 3 left `domain_names` empty: the role
+  synchronises only when the database differs from the inventory, and that
+  comparison didn't cover the new table, so Postfix and Dovecot found no
+  domain for about 6 minutes (nothing was rejected in that time). The
+  comparison now covers every table, and a test empties the table and
+  expects the next run to fill it. Basic auth is asked for again after a mistyped webmail
+  password: Roundcube answers a failed login with 401, and the browser then
+  drops the basic auth credentials; accepted.
+  Still to check there: that a playbook run keeps the changed
   password (check mode skips the comparison); an app password (and that it can't change the
   main one), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).

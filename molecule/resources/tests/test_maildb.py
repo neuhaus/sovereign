@@ -1,6 +1,12 @@
 """Mail database (maildb role) on the mail instance."""
 
+import pathlib
+
+from conftest import run_playbook
+
 testinfra_hosts = ["mail"]
+
+TESTS = pathlib.Path(__file__).parent
 
 DB = "/var/lib/sovereign/maildb/mail.sqlite"
 
@@ -57,6 +63,20 @@ def test_database_mirrors_inventory(host, sovtest_vars):
             "postmaster@%s>user@%s" % (idn, idn),
         ]
     )
+
+
+# A table the inventory doesn't change, such as domain_names after the schema
+# upgrade that added it, is filled too: the comparison that decides whether to
+# synchronise covers every table.
+def test_run_refills_domain_names(host, sovtest_vars):
+    expected = query(host, "SELECT name || '|' || domain FROM domain_names ORDER BY 1")
+    assert sovtest_vars["sovtest_domain"] + "|" + sovtest_vars["sovtest_domain"] in expected
+    try:
+        host.check_output("sqlite3 %s %s", DB, "DELETE FROM domain_names")
+        run_playbook(host, TESTS / "maildb_run.yml", {})
+        assert query(host, "SELECT name || '|' || domain FROM domain_names ORDER BY 1") == expected
+    finally:
+        host.run("sqlite3 %s %s", DB, ".read /var/lib/sovereign/sync.sql")
 
 
 def test_schema_version(host):

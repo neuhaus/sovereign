@@ -4,6 +4,8 @@
 -- users may change their password.
 SELECT 'domain|' || name FROM domains
 UNION ALL
+SELECT 'name|' || name || '|' || domain FROM domain_names
+UNION ALL
 SELECT 'mailbox|' || localpart || '@' || domain || '|' || inventory_password || '|' || quota_mb || '|' || enabled FROM mailboxes
 UNION ALL
 SELECT 'app|' || localpart || '@' || domain || '|' || id || '|' || name || '|' || password FROM app_passwords
