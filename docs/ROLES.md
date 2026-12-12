@@ -174,6 +174,12 @@ Debian's `master.cf` is kept, with the submission services (587 with STARTTLS, 4
 
 postsrsd 2 comes from `trixie-backports` on Debian 13, whose own 1.x has a different interface. Through the socketmap it rewrites the envelope sender of all foreign mail, also when delivered locally, so `Return-Path` shows the SRS address. That is harmless: replies and bounces to it are mapped back. Its milter mode, which skips mail whose recipients are all in local domains, is not used: it judges by the recipients before alias expansion, so mail to an alias forwarding to another domain, the case SRS is for, would leave unrewritten.
 
+**Deviations from RFC 5321** (unchanged in its successor, draft-ietf-emailcore-rfc5321bis), each deliberate:
+
+- **VRFY** is disabled and answered with 502, not the 252 the RFC asks for. Postfix can't answer 252 for every address; with VRFY on it answers 550 for unknown ones, which lets anyone collect valid addresses.
+- **Retries** start after 5 minutes and back off to about 67 (`minimal_backoff_time`, `maximal_backoff_time`), where the RFC recommends at least 30. Postfix's default: mail delayed by greylisting arrives sooner. Undeliverable mail is returned after 5 days.
+- **Command timeout under load:** Postfix shortens the 5 minutes to 10 seconds when it runs out of processes (`smtpd_timeout` in stress mode), so that idle connections can't block it.
+
 ## dovecot
 
 Dovecot 2.4's configuration is largely incompatible with 2.3, so the whole configuration is one file written against the 2.4 documentation, and Debian's `conf.d` is not used. Dovecot 2.4 tools use the configuration of the running Dovecot unless given `-c`, which matters during a run.
