@@ -260,9 +260,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 - Unbound: systemd-resolved is masked when present; check on real servers.
 - BSI TR-03116-4 (Stand 2025) compared with the TLS settings: signature
   algorithms need no pin; TLS 1.3 only for clients stays a deliberate
-  deviation; port 25 has the Brainpool curves for TLS 1.2 (tested on the
-  Debian 13 VM: `test_mailflow.py`, `test_dane.py`; not yet on Testing and
-  not in a full run). Details and the
+  deviation; port 25 has the Brainpool curves for TLS 1.2 (CI passes on
+  Debian 13 and Testing in containers; the VM run is still open). Details
+  and the
   remaining TR-03108 steps (`testssl.sh` scan as a test, TLS-RPT, `2 1 1`
   TLSA, MTA-STS fetch without wildcards) in
   [BSI-TR-03108.md](BSI-TR-03108.md#next-steps).
