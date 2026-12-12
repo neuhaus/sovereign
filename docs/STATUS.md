@@ -258,11 +258,14 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   PHP-FPM, which can write the mail database. Fresh installs with a role disabled
   need the disabled path to work when nothing was ever installed.
 - Unbound: systemd-resolved is masked when present; check on real servers.
-- TLS signature algorithms: not pinned. With the ECDSA P-384 key the server
-  signs with `ecdsa_secp384r1_sha384` on TLS 1.3 anyway; a pin in Postfix
-  would also restrict outbound mail (RSA servers, RSA-signed chains) and risk
-  plaintext fallback. Next: a `testssl.sh` scan as a test to show what is
-  actually used, and pin for inbound only if it finds something.
+- BSI TR-03116-4 (Stand 2025) compared with the TLS settings: signature
+  algorithms need no pin; TLS 1.3 only for clients stays a deliberate
+  deviation; port 25 has the Brainpool curves for TLS 1.2 (tested on the
+  Debian 13 VM: `test_mailflow.py`, `test_dane.py`; not yet on Testing and
+  not in a full run). Details and the
+  remaining TR-03108 steps (`testssl.sh` scan as a test, TLS-RPT, `2 1 1`
+  TLSA, MTA-STS fetch without wildcards) in
+  [BSI-TR-03108.md](BSI-TR-03108.md#next-steps).
 
 ## Testing
 

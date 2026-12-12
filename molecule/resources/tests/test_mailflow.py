@@ -195,6 +195,32 @@ def test_tls12_only_on_port_25(host, ctx, port):
         assert result == "", result
 
 
+# TLS 1.2 on port 25: the Brainpool curves (BSI TR-03116-4), before P-384
+# even when the client lists P-384 first. The client always lists P-384 as
+# well: in TLS 1.2 its curve list also covers the server's ECDSA certificate.
+@pytest.mark.parametrize(
+    "offered, expected",
+    [
+        ("secp384r1:brainpoolP256r1", "brainpoolP256r1"),
+        ("secp384r1:brainpoolP384r1", "brainpoolP384r1"),
+        ("secp384r1:brainpoolP512r1", "brainpoolP512r1"),
+        ("secp384r1:brainpoolP256r1:brainpoolP384r1:brainpoolP512r1", "brainpoolP512r1"),
+        ("prime256v1:secp384r1", "secp384r1"),
+    ],
+)
+def test_tls12_brainpool_on_port_25(host, ctx, offered, expected):
+    result = negotiated(host, ctx, 25, "-tls1_2 -groups " + offered)
+    assert expected in result, result
+
+
+# TLS 1.3 offers no Brainpool curve: TR-03116-4 asks only for the 256-bit
+# one, and the client ports have nothing below 384 bits.
+@pytest.mark.parametrize("port", sorted(TLS_PORTS))
+def test_tls13_no_brainpool(host, ctx, port):
+    result = negotiated(host, ctx, port, "-tls1_3 -groups brainpoolP256r1tls13:brainpoolP384r1tls13:brainpoolP512r1tls13")
+    assert "brainpool" not in result, result
+
+
 # Submission (587)
 
 
