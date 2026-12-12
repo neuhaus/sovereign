@@ -277,9 +277,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   deviation; port 25 has the Brainpool curves for TLS 1.2 (CI passes on
   Debian 13 and Testing in containers; deployed on the pilot: no failed
   units, kernel settings applied, no AppArmor denials, Brainpool and
-  X25519MLKEM768 on port 25 from outside; the VM run is still open). Details
-  and the
-  remaining TR-03108 steps (`testssl.sh` scan as a test, TLS-RPT, `2 1 1`
+  X25519MLKEM768 on port 25 from outside; passes in the Debian 13 VM).
+  Details and the remaining TR-03108 steps (`testssl.sh` scan as a test, TLS-RPT, `2 1 1`
   TLSA, MTA-STS fetch without wildcards) in
   [BSI-TR-03108.md](BSI-TR-03108.md#next-steps).
 
