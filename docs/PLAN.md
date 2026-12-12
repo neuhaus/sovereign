@@ -341,7 +341,7 @@ To settle when this is built:
 
 ### Mailbox addresses with UTF-8 local parts (EAI)
 
-Wanted as a pull request. Mailboxes and aliases like `jörg@example.org` (RFC 6530 to 6532, IMAP: RFC 6855). Receiving mail from such addresses into ASCII mailboxes and IDN domains are separate and done.
+Wanted as a pull request ([issue #837](https://github.com/sovereign/sovereign/issues/837)). Mailboxes and aliases like `jörg@example.org` (RFC 6530 to 6532, IMAP: RFC 6855). Receiving mail from such addresses into ASCII mailboxes and IDN domains are separate and done.
 
 To settle and build:
 
