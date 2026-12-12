@@ -51,4 +51,11 @@ class Auth(auth.BaseAuth):
         except OSError as error:
             logger.error("Dovecot authentication failed: %s", error)
             return ""
-        return login if reply[:2] == [b"OK", b"1"] else ""
+        if reply[:2] != [b"OK", b"1"]:
+            return ""
+        # The name Dovecot settled on (domain as A-label), so that every
+        # spelling of an address is the same Radicale user.
+        for field in reply[2:]:
+            if field.startswith(b"user="):
+                return field[5:].rstrip(b"\n").decode()
+        return login

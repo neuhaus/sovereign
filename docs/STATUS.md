@@ -250,6 +250,20 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   codes 127.255.255.x ("query refused"), which gives false alarms. Mail to root
   only when the result changes; a metric for the node exporter. Test with
   Spamhaus' test entry 127.0.0.2.
+- **EAI (SMTPUTF8):** mail from UTF-8 addresses with raw UTF-8 headers is
+  delivered, read over IMAP with UTF8=ACCEPT, forwarded through postsrsd and
+  sent on with a valid DKIM signature (tested on the Debian 13 VM; not yet
+  on Testing). Rspamd scores it high; the defaults stay Rspamd's, and
+  `rspamd_symbol_scores` changes them (ROLES.md, rspamd).
+- **IDN domains:** written in Unicode in the inventory and converted to
+  IDNA2008 A-labels by preflight (Debian's python3-idna). Tested on the
+  Debian 13 VM with `grüße.example.com`, not yet on Testing: delivery to the
+  A-label and, with SMTPUTF8, the U-label; IMAP, webmail and CalDAV login in
+  both forms; aliases; the certificate; DKIM for `From:` in either form. The
+  IDNA2003 form is refused. Postfix also accepts the `ss` spelling, see
+  ROLES.md (maildb). Full test run on that VM: all passed apart from test
+  state left by earlier runs (a changed password, a kernel update waiting
+  for a reboot).
 - Shared mail folders: not scheduled, see "Later" in [PLAN.md](PLAN.md).
 - Make roundcube, radicale and restic optional (`*_enabled`, decided, deferred).
   A `when:` on the role is not enough: its public defaults still reach other
@@ -261,7 +275,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 - BSI TR-03116-4 (Stand 2025) compared with the TLS settings: signature
   algorithms need no pin; TLS 1.3 only for clients stays a deliberate
   deviation; port 25 has the Brainpool curves for TLS 1.2 (CI passes on
-  Debian 13 and Testing in containers; the VM run is still open). Details
+  Debian 13 and Testing in containers; deployed on the pilot: no failed
+  units, kernel settings applied, no AppArmor denials, Brainpool and
+  X25519MLKEM768 on port 25 from outside; the VM run is still open). Details
   and the
   remaining TR-03108 steps (`testssl.sh` scan as a test, TLS-RPT, `2 1 1`
   TLSA, MTA-STS fetch without wildcards) in

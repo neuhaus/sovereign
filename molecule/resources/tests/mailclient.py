@@ -39,6 +39,14 @@ def ctx(version=None):
     return c
 
 
+def imap_auth(imap, user, password):
+    """LOGIN, or SASL PLAIN for a non-ASCII user name: imaplib sends LOGIN in ASCII only."""
+    if user.isascii():
+        imap.login(user, password)
+    else:
+        imap.authenticate("PLAIN", lambda _: f"\0{user}\0{password}".encode())
+
+
 def out(**kw):
     print(json.dumps(kw))
 
@@ -73,6 +81,57 @@ def message(frm, to, subject, kind="plain"):
     elif kind == "data":
         m.add_attachment(os.urandom(512), maintype="application", subtype="octet-stream", filename="report.dat")
     return m.as_bytes(policy=email.policy.SMTP)  # CRLF line endings
+
+
+def utf8_message(frm, to, subject):
+    """A message with raw UTF-8 in its headers (RFC 6532), not encoded words."""
+    m = EmailMessage(policy=email.policy.SMTPUTF8)
+    m["From"] = f"Jörg Müller <{frm}>"
+    m["To"], m["Subject"] = to, f"Grüße {subject}"
+    m["Message-ID"] = f"<{subject}@sovtest.example>"
+    m["Date"] = email.utils.formatdate()
+    m.set_content(f"Schöne Grüße, {subject}\n")
+    return m.as_bytes(policy=email.policy.SMTPUTF8)
+
+
+def cmd_smtputf8(host, frm, to, subject, port="25", user="", password=""):
+    """Send with SMTPUTF8 on 25, or on 587 after login; reports the extension."""
+    s = smtplib.SMTP(host, int(port), timeout=60)
+    s.ehlo("sender.sovtest")
+    s.starttls(context=ctx())
+    s.ehlo("sender.sovtest")
+    info = {"smtputf8": s.has_extn("smtputf8")}
+    try:
+        if user:
+            s.login(user, password)
+        s.sendmail(frm, [to], utf8_message(frm, to, subject), mail_options=["SMTPUTF8"])
+        out(ok=True, **info)
+    except smtplib.SMTPException as exc:
+        out(ok=False, error=str(exc), **info)
+    finally:
+        s.quit()
+
+
+def cmd_imap_utf8(host, user, password, subject):
+    """Header of the message with this subject, read with and without UTF8=ACCEPT (RFC 6855)."""
+    result = {}
+    for enable in (False, True):
+        imap = imaplib.IMAP4_SSL(host, 993, ssl_context=ctx())
+        imap_auth(imap, user, password)
+        _, caps = imap.capability()  # imaplib keeps the list from before login
+        result["capability"] = "UTF8=ACCEPT" in caps[0].decode().split()
+        if enable:
+            imap.enable("UTF8=ACCEPT")
+        imap.select("INBOX", readonly=True)
+        _, data = imap.search(None, "SUBJECT", subject)
+        ids = data[0].split()
+        header = ""
+        if ids:
+            _, msg = imap.fetch(ids[0], "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])")
+            header = msg[0][1].decode("utf-8", errors="replace")
+        result["utf8" if enable else "ascii"] = header
+        imap.logout()
+    out(**result)
 
 
 def cmd_submission_plain(host):
@@ -153,7 +212,7 @@ def cmd_smtp(host, frm, to, subject, kind="plain"):
 
 def cmd_imap_count(host, user, password, subject):
     imap = imaplib.IMAP4_SSL(host, 993, ssl_context=ctx())
-    imap.login(user, password)
+    imap_auth(imap, user, password)
     imap.select("INBOX")
     _, data = imap.search(None, "SUBJECT", subject)
     imap.logout()
@@ -163,7 +222,7 @@ def cmd_imap_count(host, user, password, subject):
 def cmd_imap_headers(host, user, password, subject, mailbox="INBOX"):
     """Headers of the first message with this subject, as a list of [name, value]."""
     imap = imaplib.IMAP4_SSL(host, 993, ssl_context=ctx())
-    imap.login(user, password)
+    imap_auth(imap, user, password)
     imap.select(mailbox, readonly=True)
     _, data = imap.search(None, "SUBJECT", subject)
     ids = data[0].split()
@@ -179,7 +238,7 @@ def cmd_imap_headers(host, user, password, subject, mailbox="INBOX"):
 def cmd_imap_move(host, user, password, subject, target):
     """Move the message with this subject from INBOX to target (IMAP MOVE)."""
     imap = imaplib.IMAP4_SSL(host, 993, ssl_context=ctx())
-    imap.login(user, password)
+    imap_auth(imap, user, password)
     imap.select("INBOX")
     _, data = imap.search(None, "SUBJECT", subject)
     ids = data[0].split()
@@ -196,8 +255,14 @@ def cmd_dkim_verify(message_b64, txt_record):
 
     raw = base64.b64decode(message_b64)
     record = txt_record.encode()
-    ok = dkim.verify(raw, dnsfunc=lambda name, timeout=5: record)
-    out(ok=bool(ok))
+    names = []
+
+    def lookup(name, timeout=5):
+        names.append(name.decode(errors="replace") if isinstance(name, bytes) else name)
+        return record
+
+    ok = dkim.verify(raw, dnsfunc=lookup)
+    out(ok=bool(ok), names=names)
 
 
 def cmd_imap_login(host, port, user, password):
@@ -207,7 +272,7 @@ def cmd_imap_login(host, port, user, password):
         else:
             imap = imaplib.IMAP4(host, 143)
             imap.starttls(ssl_context=ctx())
-        imap.login(user, password)
+        imap_auth(imap, user, password)
         imap.logout()
         out(ok=True)
     except imaplib.IMAP4.error as exc:
@@ -217,7 +282,7 @@ def cmd_imap_login(host, port, user, password):
 def cmd_imap_hold(host, user, password, seconds):
     """Stay logged in; prints whether the server ended the session."""
     imap = imaplib.IMAP4_SSL(host, 993, ssl_context=ctx())
-    imap.login(user, password)
+    imap_auth(imap, user, password)
     try:
         for _ in range(int(seconds)):
             imap.noop()
@@ -233,7 +298,7 @@ def cmd_imap_plain(host, user, password):
     imap = imaplib.IMAP4(host, 143)
     caps = list(imap.capabilities)
     try:
-        imap.login(user, password)
+        imap_auth(imap, user, password)
         login = True
     except imaplib.IMAP4.error:
         login = False
@@ -479,16 +544,20 @@ def sink_session(conn, outfile, tls):
         if upper.startswith(("EHLO", "HELO")):
             if tls and not env["tls"]:
                 say("250-sink.sovtest")
+                say("250-SMTPUTF8")
                 say("250 STARTTLS")
             else:
-                say("250 sink.sovtest")
+                say("250-sink.sovtest")
+                say("250 SMTPUTF8")
         elif upper == "STARTTLS" and tls:
             say("220 go ahead")
             conn = tls.wrap_socket(conn, server_side=True)
             f = conn.makefile("rwb")
             env["tls"] = True
         elif upper.startswith("MAIL FROM:"):
-            env["from"] = line[10:].strip().split()[0].strip("<>")
+            words = line[10:].strip().split()
+            env["from"] = words[0].strip("<>")
+            env["mail_params"] = words[1:]
             say("250 ok")
         elif upper.startswith("RCPT TO:"):
             env["rcpt"].append(line[8:].strip().split()[0].strip("<>"))
@@ -541,6 +610,8 @@ COMMANDS = {
     "submit": cmd_submit,
     "smtp-auth": cmd_smtp_auth,
     "smtp": cmd_smtp,
+    "smtputf8": cmd_smtputf8,
+    "imap-utf8": cmd_imap_utf8,
     "imap-count": cmd_imap_count,
     "imap-login": cmd_imap_login,
     "imap-hold": cmd_imap_hold,

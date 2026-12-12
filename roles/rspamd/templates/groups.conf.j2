@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Symbol weights from rspamd_symbol_scores; a symbol needs no group here.
+symbols {
+{% for name, weight in rspamd_symbol_scores | dictsort %}
+  "{{ name }}" { weight = {{ weight | float }}; }
+{% endfor %}
+}

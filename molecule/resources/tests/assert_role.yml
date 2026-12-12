@@ -1,9 +1,13 @@
 ---
 # Run by test_multidomain.py: a role must refuse an incomplete configuration.
+# preflight first, as in site.yml: it converts IDN domain names to A-labels.
 - name: Run one role
   hosts: mailservers
-  gather_facts: false
+  gather_facts: true
   tasks:
+    - name: Run the preflight role
+      ansible.builtin.import_role:
+        name: preflight
     - name: Include the role
       ansible.builtin.include_role:
         name: "{{ sovtest_role }}"

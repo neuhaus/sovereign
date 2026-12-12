@@ -6,6 +6,10 @@
   become: true
   gather_facts: true
   tasks:
+    # As in site.yml: converts IDN domain names to A-labels.
+    - name: Run the preflight role
+      ansible.builtin.import_role:
+        name: preflight
     - name: Apply the certbot role
       ansible.builtin.import_role:
         name: certbot

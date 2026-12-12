@@ -1,4 +1,13 @@
 ---
+- name: Assert valid symbol scores
+  ansible.builtin.assert:
+    that:
+      - rspamd_symbol_scores is mapping
+      - rspamd_symbol_scores.keys() | reject('match', '^[A-Z0-9_]+$') | list | length == 0
+      - rspamd_symbol_scores.values() | map('string') | reject('match', '^-?[0-9]+([.][0-9]+)?$') | list | length == 0
+    fail_msg: "rspamd_symbol_scores maps Rspamd symbol names (upper case, digits, _) to numbers."
+    quiet: true
+
 - name: Install rspamd and redis
   ansible.builtin.apt:
     name:
@@ -87,6 +96,7 @@
     - {src: classifier-bayes.conf, dest: classifier-bayes.conf}
     - {src: antivirus.conf, dest: antivirus.conf}
     - {src: force_actions.conf, dest: force_actions.conf}
+    - {src: groups.conf, dest: groups.conf}
     - {src: options.inc, dest: options.inc}
     - {src: logging.inc, dest: logging.inc}
   loop_control:
@@ -141,6 +151,15 @@
     group: _rspamd
     mode: "0640"
   loop: "{{ rspamd_dkim_domains }}"
+
+# From: in Unicode (with SMTPUTF8) signs with d= as U-label, as RFC 8616
+# recommends; verifiers look the key up under the A-label.
+- name: Link the DKIM keys of IDN domains to their Unicode names
+  ansible.builtin.file:
+    src: "{{ item }}.{{ rspamd_dkim_selector }}.key"
+    path: "/var/lib/rspamd/dkim/{{ rspamd_dkim_unicode_names[item] }}.{{ rspamd_dkim_selector }}.key"
+    state: link
+  loop: "{{ rspamd_dkim_domains | select('in', rspamd_dkim_unicode_names) | list }}"
 
 - name: Enable rspamd
   ansible.builtin.systemd_service:

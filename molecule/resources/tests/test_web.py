@@ -130,12 +130,12 @@ def test_static_sites_send_strict_headers(host, domain, prefix, path):
     assert sent.get("strict-transport-security") == ["max-age=63072000"], sent
 
 
-def all_hosts(ansible_var):
-    return ansible_var("certbot_domains")
+def all_hosts(ansible_var, a_labels):
+    return a_labels(ansible_var("certbot_domains"))
 
 
-def test_security_txt_on_every_host(host, ansible_var):
-    hosts = all_hosts(ansible_var)
+def test_security_txt_on_every_host(host, ansible_var, a_labels):
+    hosts = all_hosts(ansible_var, a_labels)
     domain = ansible_var("mail_domains")[0]
     for name in hosts:
         # No basic auth: also the webmail serves it without a login.
@@ -156,8 +156,8 @@ def test_security_txt_expires_within_a_year(host, ansible_var):
     assert 300 * 86400 < left <= 366 * 86400, expires
 
 
-def test_robots_txt_disallows_everything(host, ansible_var):
-    for name in all_hosts(ansible_var):
+def test_robots_txt_disallows_everything(host, ansible_var, a_labels):
+    for name in all_hosts(ansible_var, a_labels):
         assert https(host, name, "/robots.txt").splitlines() == ["User-agent: *", "Disallow: /"], name
 
 

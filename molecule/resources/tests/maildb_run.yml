@@ -11,6 +11,10 @@
   # import_role, not include_role: static, so the dovecot role's handlers are
   # there when the maildb role notifies them (a restart after a schema change).
   tasks:
+    # As in site.yml: converts IDN domain names to A-labels.
+    - name: Run the preflight role
+      ansible.builtin.import_role:
+        name: preflight
     - name: Apply the mail database role
       ansible.builtin.import_role:
         name: maildb

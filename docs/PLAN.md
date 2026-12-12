@@ -339,6 +339,19 @@ To settle when this is built:
 
 **Tests:** a member can read, write and delete; a non-member can neither see nor open the folder, also after being removed from the list; flags behave as decided; the folder is in the restic backup and comes back in the disaster recovery test.
 
+### Mailbox addresses with UTF-8 local parts (EAI)
+
+Wanted as a pull request. Mailboxes and aliases like `jörg@example.org` (RFC 6530 to 6532, IMAP: RFC 6855). Receiving mail from such addresses into ASCII mailboxes and IDN domains are separate and done.
+
+To settle and build:
+
+- **maildb:** allow UTF-8 local parts in the address checks of mailboxes and aliases, stored normalised (NFC) and case-folded. SQLite's `lower()` handles ASCII only, while Postfix case-folds UTF-8 lookup keys, so the stored form must already match; Ansible needs a filter for it.
+- **Dovecot:** login names pass through `lower`; check that a UTF-8 login matches the stored address.
+- **To check, each a possible blocker:** postsrsd with UTF-8 local parts, Sieve redirect and vacation, `sovereign-passwd`, autoconfig and autodiscover, Radicale user names, and Roundcube, which as far as known accepts no UTF-8 local parts for login or recipients.
+- **Documentation:** mail from such an address to a server without SMTPUTF8 bounces, as the protocol requires.
+
+**Tests:** delivery to and from such a mailbox, IMAP login with it, forwarding through postsrsd, a Sieve redirect, an upper-case variant of the address reaching the same mailbox.
+
 ### Webmail contacts from CardDAV
 
 Roundcube's Contacts are its own address book, separate from Radicale's. The RCMCardDAV plugin would show the CardDAV address books there, but Debian doesn't package it; a request upstream: [rcmcarddav#512](https://github.com/mstilkerich/rcmcarddav/issues/512). **Waits for** a Debian package (Debian packages only). Then: Roundcube's PHP logs in to Radicale with the session's credentials over loopback, which the firewall now allows only nginx, and tests cover a contact made in the webmail appearing over CardDAV and the other way round.

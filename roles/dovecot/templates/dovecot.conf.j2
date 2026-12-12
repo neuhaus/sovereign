@@ -12,6 +12,9 @@ protocols {
 }
 listen = {{ dovecot_listen }}
 hostname = {{ dovecot_hostname }}
+# Internationalised mail (EAI): SMTPUTF8 in LMTP, without which Postfix bounces
+# mail from UTF-8 addresses (RFC 6531), and UTF8=ACCEPT in IMAP (RFC 6855).
+mail_utf8_extensions = yes
 
 # --- TLS -------------------------------------------------------------------
 # No plaintext logins: IMAP on 143 requires STARTTLS first (auth_allow_cleartext
@@ -29,6 +32,10 @@ ssl_curve_list = {{ dovecot_tls_curves }}
 auth_allow_cleartext = no
 auth_mechanisms = plain login
 auth_username_format = %{user | lower}
+# Any characters: user names with an IDN domain in Unicode are UTF-8, which
+# the default list (ASCII letters, digits, ".-_@") refuses. The SQL queries
+# escape the name.
+auth_username_chars =
 
 sql_driver = sqlite
 sqlite_path = {{ dovecot_maildb_path }}
@@ -38,6 +45,8 @@ sqlite_readonly = yes
 sqlite_journal_mode = delete
 
 # Main password first; on mismatch Dovecot continues with the app passwords.
+# A domain may come in any spelling (A-label, U-label); domain_names maps it
+# to the A-label, and the user name Dovecot continues with is the A-label form.
 # Each passdb query returns at most one row: Dovecot 2.4 fails a lookup with
 # several rows, so app passwords are selected by their 8-character id prefix.
 # Not valid from loopback, i.e. for Roundcube: its session password counts as
@@ -47,14 +56,14 @@ passdb main {
   driver = sql
   sql_query = SELECT localpart || '@' || domain AS user, password \
     FROM mailboxes \
-    WHERE localpart = '%{user | username}' AND domain = '%{user | domain}' AND enabled = 1
+    WHERE localpart = '%{user | username}' AND domain = (SELECT domain FROM domain_names WHERE name = '%{user | domain}') AND enabled = 1
 }
 
 passdb apps {
   driver = sql
   sql_query = SELECT a.localpart || '@' || a.domain AS user, a.password \
     FROM app_passwords a JOIN mailboxes m ON m.localpart = a.localpart AND m.domain = a.domain \
-    WHERE a.localpart = '%{user | username}' AND a.domain = '%{user | domain}' \
+    WHERE a.localpart = '%{user | username}' AND a.domain = (SELECT domain FROM domain_names WHERE name = '%{user | domain}') \
       AND a.id = substr('%{password}', 1, 8) AND m.enabled = 1 \
       AND '%{remote_ip}' NOT IN ('127.0.0.1', '::1')
 }
@@ -64,7 +73,7 @@ userdb sql {
   sql_query = SELECT localpart || '@' || domain AS user, \
     CASE WHEN quota_mb > 0 THEN quota_mb || 'M' ELSE 'unlimited' END AS quota_storage_size \
     FROM mailboxes \
-    WHERE localpart = '%{user | username}' AND domain = '%{user | domain}' AND enabled = 1
+    WHERE localpart = '%{user | username}' AND domain = (SELECT domain FROM domain_names WHERE name = '%{user | domain}') AND enabled = 1
   sql_iterate_query = SELECT localpart || '@' || domain AS user FROM mailboxes WHERE enabled = 1
 }
 

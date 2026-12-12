@@ -7,11 +7,15 @@
 PRAGMA foreign_keys = ON;
 BEGIN IMMEDIATE;
 DELETE FROM aliases;
+DELETE FROM domain_names;
 DELETE FROM app_passwords;
 DELETE FROM mailboxes WHERE localpart || '@' || domain NOT IN ({% for mailbox in maildb_mailboxes %}{{ q(mailbox.address) }}{{ ', ' if not loop.last }}{% endfor %});
 DELETE FROM domains WHERE name NOT IN ({% for domain in maildb_domains %}{{ q(domain) }}{{ ', ' if not loop.last }}{% endfor %});
 {% for domain in maildb_domains | sort %}
 INSERT OR IGNORE INTO domains (name) VALUES ({{ q(domain) }});
+{% for name in maildb_domain_spellings[domain] | default([domain]) | union([domain]) | sort %}
+INSERT INTO domain_names (name, domain) VALUES ({{ q(name) }}, {{ q(domain) }});
+{% endfor %}
 {% endfor %}
 {% for mailbox in maildb_mailboxes | sort(attribute='address') %}
 {% set localpart, domain = mailbox.address.split('@') %}

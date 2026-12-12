@@ -278,6 +278,53 @@ def test_forwarded_mail_has_srs_sender(client, ctx, sink):
     assert sender.endswith("@" + ctx["domain"]), sender
 
 
+# Internationalised mail (EAI): a sender with a UTF-8 address and raw UTF-8
+# headers (SMTPUTF8, RFC 6531/6532) reaches an ASCII mailbox, is readable
+# over IMAP (UTF8=ACCEPT, RFC 6855), and keeps SMTPUTF8 when forwarded or
+# sent on. Mailboxes with UTF-8 addresses are not supported (PLAN.md).
+EAI_SENDER = "jörg@origin.example"
+
+
+def test_inbound_smtputf8_delivered(client, ctx):
+    subject = unique("eai")
+    result = client("smtputf8", ctx["mail_ip"], EAI_SENDER, ctx["alice"], subject)
+    assert result["ok"] and result["smtputf8"], result
+    assert delivered(client, ctx, ctx["alice"], ALICE, subject)
+    read = client("imap-utf8", ctx["mail_ip"], ctx["alice"], ALICE, subject)
+    assert read["capability"], read
+    assert "Subject: Grüße " + subject in read["utf8"], read
+    assert "<%s>" % EAI_SENDER in read["utf8"], read
+
+
+def test_forwarded_smtputf8_mail_keeps_smtputf8(client, ctx, sink):
+    result = client("smtputf8", ctx["mail_ip"], EAI_SENDER, "fwd@" + ctx["domain"], unique("eaifwd"))
+    assert result["ok"], result
+    envelope = sink()
+    assert "SMTPUTF8" in envelope["mail_params"], envelope
+    sender = envelope["from"]
+    assert sender.startswith("SRS0=") and "jörg" in sender and sender.endswith("@" + ctx["domain"]), sender
+
+
+def test_outbound_smtputf8_mail_is_dkim_signed(host, client, ctx, sink):
+    subject = unique("eaiout")
+    sent = client("smtputf8", ctx["mail_ip"], ctx["alice"], "jörg@" + ctx["external"], subject, "587", ctx["alice"], ALICE)
+    assert sent["ok"], sent
+    message = sink()
+    assert "SMTPUTF8" in message["mail_params"] and message["rcpt"] == ["jörg@" + ctx["external"]], message
+    assert "Grüße " + subject in base64.b64decode(message["data"]).decode()
+    txt = host.check_output("cat /var/lib/rspamd/dkim/%s.sovereign.txt" % ctx["domain"])
+    record = "".join(part for part in txt.split('"')[1::2])
+    assert client("dkim-verify", message["data"], record)["ok"]
+
+
+# rspamd_symbol_scores replaces Rspamd's weights (Molecule sets 0.5 for
+# FROM_NEEDS_ENCODING, Rspamd's own is 1.0).
+def test_rspamd_symbol_scores(host):
+    message = "From: Jörg <joerg@origin.example>\r\nSubject: Hello\r\n\r\nHello\r\n"
+    result = host.check_output("printf '%%s' %s | rspamc -h 127.0.0.1:11334 symbols", message)
+    assert "Symbol: FROM_NEEDS_ENCODING (0.50)" in result, result
+
+
 # IMAP (143, 993) and ManageSieve (4190)
 
 

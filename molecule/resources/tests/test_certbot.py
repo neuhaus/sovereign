@@ -10,8 +10,8 @@ testinfra_hosts = ["mail"]
 
 
 @pytest.fixture(scope="module")
-def domains(ansible_var):
-    return ansible_var("certbot_domains")
+def domains(ansible_var, a_labels):
+    return a_labels(ansible_var("certbot_domains"))
 
 
 @pytest.fixture(scope="module")

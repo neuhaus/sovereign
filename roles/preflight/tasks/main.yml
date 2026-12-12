@@ -62,3 +62,51 @@
   ansible.builtin.apt:
     update_cache: true
   when: preflight_backports_source is changed
+
+# Domain names in the inventory may be written in Unicode (IDN). From here on
+# every role sees them as A-labels (xn--...), which DNS, certificates and DKIM
+# use; maildb also stores the other spellings, because a sender may use them
+# (SMTPUTF8, RFC 6531). The conversion runs here, with Debian's python3-idna.
+- name: Install python3-idna
+  ansible.builtin.apt:
+    name: python3-idna
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# The settings include password hashes, hence no_log; invalid names are
+# reported by the next task.
+- name: Convert domain names to IDNA2008 A-labels
+  ansible.builtin.command:
+    argv: [/usr/bin/python3, -I, -c, "{{ lookup('ansible.builtin.file', 'idna-names.py') }}"]
+    stdin: >-
+      {{ {'mail_domains': mail_domains | default([]),
+          'certbot_domains': certbot_domains | default([]),
+          'mail_mailboxes': mail_mailboxes | default([]),
+          'mail_aliases': mail_aliases | default([]),
+          'radicale_shared_collections': radicale_shared_collections | default([])} | to_json }}
+  register: preflight_idna
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Assert valid domain names
+  ansible.builtin.assert:
+    that:
+      - (preflight_idna.stdout | from_json).errors | length == 0
+    fail_msg: "Invalid domain names (IDNA2008): {{ (preflight_idna.stdout | from_json).errors | join('; ') }}"
+    quiet: true
+
+# Overrides the inventory's values for the rest of the run (set_fact ranks
+# above inventory variables). sovereign_domain_spellings and
+# sovereign_domain_unicode are global facts.
+- name: Use the A-label form from here on  # noqa: var-naming[no-role-prefix]
+  ansible.builtin.set_fact:
+    mail_domains: "{{ (preflight_idna.stdout | from_json).mail_domains }}"
+    certbot_domains: "{{ (preflight_idna.stdout | from_json).certbot_domains }}"
+    mail_mailboxes: "{{ (preflight_idna.stdout | from_json).mail_mailboxes }}"
+    mail_aliases: "{{ (preflight_idna.stdout | from_json).mail_aliases }}"
+    radicale_shared_collections: "{{ (preflight_idna.stdout | from_json).radicale_shared_collections }}"
+    sovereign_domain_spellings: "{{ (preflight_idna.stdout | from_json).domain_spellings }}"
+    sovereign_domain_unicode: "{{ (preflight_idna.stdout | from_json).domain_unicode }}"
+  no_log: true

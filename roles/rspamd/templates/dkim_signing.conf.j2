@@ -6,6 +6,9 @@ selector = "{{ rspamd_dkim_selector }}";
 sign_authenticated = true;
 sign_local = true;
 use_domain = "header";
+# The key of the full domain: Rspamd's default would shorten it to the
+# registered domain (example.org for lists.example.org), which has no key.
+use_esld = false;
 # Aliases may send as addresses that are not the login name.
 allow_username_mismatch = true;
 allow_hdrfrom_mismatch = false;

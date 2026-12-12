@@ -1,4 +1,4 @@
--- Sovereign mail database (SQLite), schema version 2.
+-- Sovereign mail database (SQLite), schema version 3.
 -- Managed by Ansible (maildb role). Applied when the database is created and
 -- whenever this file changes; must stay idempotent.
 PRAGMA foreign_keys = ON;
@@ -8,6 +8,14 @@ PRAGMA journal_mode = DELETE;
 
 CREATE TABLE IF NOT EXISTS domains (
     name TEXT PRIMARY KEY
+);
+
+-- Every spelling a lookup may use for a domain: the A-label (domains.name),
+-- the U-label and the U-label case-folded as Postfix does it (ß becomes ss).
+-- Postfix and Dovecot find the domain through this table.
+CREATE TABLE IF NOT EXISTS domain_names (
+    name   TEXT PRIMARY KEY,
+    domain TEXT NOT NULL REFERENCES domains(name) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS mailboxes (
@@ -41,4 +49,4 @@ CREATE TABLE IF NOT EXISTS aliases (
     PRIMARY KEY (source, destination)
 );
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;

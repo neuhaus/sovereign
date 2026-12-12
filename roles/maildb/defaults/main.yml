@@ -31,6 +31,8 @@
 maildb_domains: "{{ mail_domains | default([]) }}"
 maildb_mailboxes: "{{ mail_mailboxes | default([]) }}"
 maildb_aliases: "{{ mail_aliases | default([]) }}"
+# Spellings of each domain besides its A-label (preflight role).
+maildb_domain_spellings: "{{ sovereign_domain_spellings | default({}) }}"
 
 # Scripts run by root (sync.sql, schema.sql). Nobody else may write here.
 maildb_dir: /var/lib/sovereign

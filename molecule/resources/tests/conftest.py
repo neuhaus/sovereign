@@ -119,6 +119,21 @@ def ansible_var(host):
 
 
 @pytest.fixture(scope="module")
+def a_labels(sovtest_vars):
+    """Names as the server uses them: the IDN test domain as A-label.
+
+    The inventory writes it in Unicode; preflight converts it.
+    """
+    unicode_name = sovtest_vars["sovtest_idn_domain"]
+    ascii_name = sovtest_vars["sovtest_idn_domain_ascii"]
+
+    def convert(names):
+        return [name.replace(unicode_name, ascii_name) for name in names]
+
+    return convert
+
+
+@pytest.fixture(scope="module")
 def peer(host):
     """Return a testinfra host for another instance of the same scenario."""
 

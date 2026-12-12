@@ -50,6 +50,11 @@ provisioner:
         sovtest_domain: sovereign.test
         # A second mail domain on the same server.
         sovtest_second_domain: second.test
+        # A third one with an internationalised name (IDN), written in Unicode
+        # in the inventory; DNS and the tests use the IDNA2008 A-label. The ß
+        # tells IDNA2008 (keeps it) from IDNA2003 (ss: another domain).
+        sovtest_idn_domain: grüße.example.com
+        sovtest_idn_domain_ascii: xn--gre-6ka8l.example.com
         sovtest_image: images:debian/13
         # Foreign domain served by the mock DNS; its MX is an SMTP sink on dns.
         sovtest_external_domain: ext.test
@@ -70,12 +75,13 @@ provisioner:
         # Test accounts. Passwords (test only): alice "sovtest-alice-pass",
         # alice's app password "AlicPhn1-sovtest-app-phone", bob "sovtest-bob-pass",
         # carol "sovtest-carol-pass", carol's app password "CarolPh1-sovtest-app-phone",
-        # alice on the second domain "sovtest-alice2-pass".
+        # alice on the second domain and user on the IDN domain "sovtest-alice2-pass".
         # Molecule expands environment variables in this file, so the dollar signs
         # of the hashes are doubled.
         mail_domains:
           - "{{ sovtest_domain }}"
           - "{{ sovtest_second_domain }}"
+          - "{{ sovtest_idn_domain }}"
         mail_mailboxes:
           - address: "alice@{{ sovtest_domain }}"
             password: "{ARGON2ID}$$argon2id$$v=19$$m=65536,t=3,p=1$$hzBIYixDZWHOAU73APqNgg$$wgY6noKJaN1gGyyiThFkC5vOR6BzcQg1XYdl8u9YrmE"
@@ -94,6 +100,8 @@ provisioner:
                 password: "{ARGON2ID}$$argon2id$$v=19$$m=65536,t=3,p=1$$9D4C55cAI5icv1mYllJfmQ$$1Jo+Lfj3jzGuqlg1pENa/wNuVGpm0RBvBQr2EuHZsBk"
           # The same local part as on the first domain, on purpose.
           - address: "alice@{{ sovtest_second_domain }}"
+            password: "{ARGON2ID}$$argon2id$$v=19$$m=65536,t=3,p=1$$g8InPoRcPkGLP9roLO2XGg$$hJIxIyj+JFcTLbeZAstboQZes+Dq5FYIKPfRx8EJi+E"
+          - address: "user@{{ sovtest_idn_domain }}"
             password: "{ARGON2ID}$$argon2id$$v=19$$m=65536,t=3,p=1$$g8InPoRcPkGLP9roLO2XGg$$hJIxIyj+JFcTLbeZAstboQZes+Dq5FYIKPfRx8EJi+E"
         mail_aliases:
           - source: "postmaster@{{ sovtest_domain }}"
@@ -114,6 +122,12 @@ provisioner:
             destinations: ["alice@{{ sovtest_domain }}"]
           - source: "fwd2@{{ sovtest_second_domain }}"
             destinations: ["someone2@{{ sovtest_external_domain }}"]
+          - source: "postmaster@{{ sovtest_idn_domain }}"
+            destinations: ["user@{{ sovtest_idn_domain }}"]
+          - source: "abuse@{{ sovtest_idn_domain }}"
+            destinations: ["user@{{ sovtest_idn_domain }}"]
+          - source: "info@{{ sovtest_idn_domain }}"
+            destinations: ["alice@{{ sovtest_domain }}"]
         unbound_nodefault_zones:
           - test.
         unbound_stub_zones:
@@ -124,6 +138,10 @@ provisioner:
             addresses: ["{{ sovtest_ips.dns }}"]
             insecure: true
           - name: "{{ sovtest_second_domain }}"
+            addresses: ["{{ sovtest_ips.dns }}"]
+            insecure: true
+          # Under the real, signed example.com, hence insecure.
+          - name: "{{ sovtest_idn_domain_ascii }}"
             addresses: ["{{ sovtest_ips.dns }}"]
             insecure: true
           - name: signed.test
@@ -152,6 +170,9 @@ provisioner:
           - "mta-sts.{{ sovtest_second_domain }}"
           - "autoconfig.{{ sovtest_second_domain }}"
           - "autodiscover.{{ sovtest_second_domain }}"
+          - "mta-sts.{{ sovtest_idn_domain }}"
+          - "autoconfig.{{ sovtest_idn_domain }}"
+          - "autodiscover.{{ sovtest_idn_domain }}"
         # The mail tests run their clients on dns and trigger failures on purpose
         # (wrong passwords, refused TLS versions, port probes); pebble stays
         # bannable for the fail2ban test.
@@ -184,6 +205,9 @@ provisioner:
         # bob's submissions test the outbound rate limit.
         rspamd_ratelimit_user_burst: 10
         rspamd_ratelimit_user_rate: "1 / 1h"
+        # test_mailflow.py checks that this weight is the one Rspamd uses.
+        rspamd_symbol_scores:
+          FROM_NEEDS_ENCODING: 0.5
         # dns acts as the monitoring host; pebble must not reach the exporters.
         monitoring_sources:
           - "{{ sovtest_ips.dns }}"

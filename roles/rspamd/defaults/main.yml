@@ -1,6 +1,10 @@
 ---
 # Domains signed with DKIM/ARC (one key per domain).
 rspamd_dkim_domains: "{{ mail_domains | default([]) }}"
+# U-label of each IDN domain among them, set by the preflight role. Rspamd
+# signs with the domain as written in From: and looks for the key under that
+# name, so the U-label gets a link to the A-label's key.
+rspamd_dkim_unicode_names: "{{ sovereign_domain_unicode | default({}) }}"
 # DKIM selector; publish <selector>._domainkey.<domain> TXT (see the DNS
 # records documentation). Changing it creates new keys.
 rspamd_dkim_selector: sovereign
@@ -41,6 +45,11 @@ rspamd_reject_extensions:
   - vhd
   - dll
   - cpl
+
+# Weights of single Rspamd symbols, replacing Rspamd's own (symbol name:
+# weight; 0 keeps the rule but gives it no score). Empty: Rspamd's defaults.
+# Internationalised mail scores high by default; see docs/ROLES.md, rspamd.
+rspamd_symbol_scores: {}
 
 # clamd's socket (clamav role).
 rspamd_clamav_socket: /run/clamav/clamd.ctl

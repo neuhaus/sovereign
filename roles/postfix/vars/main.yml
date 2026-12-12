@@ -28,22 +28,37 @@ postfix_submission_services:
          | dict2items }}
 
 # Lookup tables on the mail database (sqlite_table(5): %s full key, %u local
-# part, %d domain). Postfix escapes the key before substitution.
+# part, %d domain). Postfix escapes the key before substitution and case-folds
+# it (UTF-8 too: ß becomes ss). A domain may come in any of its spellings
+# (A-label, U-label, case-folded U-label); domain_names maps each to the A-label
+# the tables are written with. Keys of the form @domain (catch-all) have an
+# empty local part, which suppresses a query using %u, so the alias queries
+# take the local part from %s.
 postfix_sqlite_maps:
   - name: virtual-domains
-    comment: Domains this server receives mail for.
-    query: SELECT name FROM domains WHERE name = '%s'
+    comment: Domains this server receives mail for, in any spelling.
+    query: SELECT domain FROM domain_names WHERE name = '%s'
   - name: virtual-mailboxes
     comment: Existing, enabled mailboxes.
-    query: SELECT 'OK' FROM mailboxes WHERE localpart = '%u' AND domain = '%d' AND enabled = 1
+    query: >-
+      SELECT 'OK' FROM mailboxes WHERE localpart = '%u'
+      AND domain = (SELECT domain FROM domain_names WHERE name = '%d') AND enabled = 1
   - name: virtual-mailbox-identity
-    comment: Every enabled mailbox maps to itself (protects it from catch-all aliases).
-    query: SELECT localpart || '@' || domain FROM mailboxes WHERE localpart = '%u' AND domain = '%d' AND enabled = 1
+    comment: >-
+      Every enabled mailbox maps to itself (protects it from catch-all aliases),
+      and another spelling of its domain to the A-label.
+    query: >-
+      SELECT localpart || '@' || domain FROM mailboxes WHERE localpart = '%u'
+      AND domain = (SELECT domain FROM domain_names WHERE name = '%d') AND enabled = 1
   - name: virtual-aliases
     comment: Aliases and forwardings, including catch-all (@domain) entries.
-    query: SELECT destination FROM aliases WHERE source = '%s'
+    query: >-
+      SELECT destination FROM aliases
+      WHERE source = substr('%s', 1, instr('%s', '@')) || (SELECT domain FROM domain_names WHERE name = '%d')
   - name: sender-login
     comment: "Owners of a sender address: the mailbox itself and the mailboxes an alias points to."
     query: >-
-      SELECT localpart || '@' || domain FROM mailboxes WHERE localpart = '%u' AND domain = '%d' AND enabled = 1
-      UNION SELECT destination FROM aliases WHERE source = '%s'
+      SELECT localpart || '@' || domain FROM mailboxes WHERE localpart = '%u'
+      AND domain = (SELECT domain FROM domain_names WHERE name = '%d') AND enabled = 1
+      UNION SELECT destination FROM aliases
+      WHERE source = substr('%s', 1, instr('%s', '@')) || (SELECT domain FROM domain_names WHERE name = '%d')

@@ -243,8 +243,10 @@ def test_calendars_are_separate_per_domain(client, ctx):
 
 
 @pytest.mark.parametrize("role, missing", [("mta_sts", "mta-sts."), ("autoconfig", "autoconfig."), ("autoconfig", "autodiscover.")])
-def test_missing_certificate_name_stops_the_run(host, ansible_var, ctx, role, missing):
-    names = [name for name in ansible_var("certbot_domains") if name != missing + ctx["second"]]
+def test_missing_certificate_name_stops_the_run(host, ansible_var, a_labels, ctx, role, missing):
+    # Given with -e, certbot_domains skips preflight's IDN conversion, so the
+    # IDN domain's names are passed as A-labels.
+    names = [name for name in a_labels(ansible_var("certbot_domains")) if name != missing + ctx["second"]]
     output = run_playbook(host, TESTS / "assert_role.yml", {"sovtest_role": role, "certbot_domains": names}, expect_failure=True)
     assert missing + ctx["second"] in output, output
 
@@ -252,14 +254,16 @@ def test_missing_certificate_name_stops_the_run(host, ansible_var, ctx, role, mi
 @pytest.mark.parametrize("localpart", ["postmaster", "abuse"])
 def test_missing_required_address_stops_the_run(host, ansible_var, ctx, localpart):
     # The assertion runs before the role touches the database.
-    aliases = [a for a in ansible_var("mail_aliases") if a["source"] != localpart + "@" + ctx["second"]]
-    output = run_playbook(host, TESTS / "assert_role.yml", {"sovtest_role": "maildb", "mail_aliases": aliases}, expect_failure=True)
+    # maildb_aliases, evaluated after preflight's IDN conversion (mail_aliases
+    # given with -e would skip it).
+    aliases = "{{ mail_aliases | rejectattr('source', 'equalto', '%s@%s') | list }}" % (localpart, ctx["second"])
+    output = run_playbook(host, TESTS / "assert_role.yml", {"sovtest_role": "maildb", "maildb_aliases": aliases}, expect_failure=True)
     assert localpart + "@" + ctx["second"] + " is missing" in output, output
 
 
 def test_removing_a_domain(host, client, ctx):
     keep = {
-        "maildb_domains": ["{{ sovtest_domain }}"],
+        "maildb_domains": "{{ mail_domains | reject('equalto', sovtest_second_domain) | list }}",
         "maildb_mailboxes": "{{ mail_mailboxes | rejectattr('address', 'search', sovtest_second_domain) | list }}",
         "maildb_aliases": "{{ mail_aliases | rejectattr('source', 'search', sovtest_second_domain) | list }}",
     }

@@ -207,13 +207,16 @@
         mode: "0644"
       notify: Restart knot
 
-    - name: Deploy the second mail domain's zone
+    - name: Deploy the zones of the second and the IDN mail domain
       ansible.builtin.template:
         src: templates/zone-second.j2
-        dest: "/var/lib/knot/{{ sovtest_second_domain }}.zone"
+        dest: "/var/lib/knot/{{ sovtest_zone }}.zone"
         owner: knot
         group: knot
         mode: "0644"
+      loop: ["{{ sovtest_second_domain }}", "{{ sovtest_idn_domain_ascii }}"]
+      loop_control:
+        loop_var: sovtest_zone
       notify: Restart knot
 
     - name: Deploy zones for the DNSSEC tests
@@ -385,6 +388,9 @@
               stub-addr: {{ sovtest_ips.dns }}
           stub-zone:
               name: "{{ sovtest_second_domain }}"
+              stub-addr: {{ sovtest_ips.dns }}
+          stub-zone:
+              name: "{{ sovtest_idn_domain_ascii }}"
               stub-addr: {{ sovtest_ips.dns }}
       register: sovtest_pebble_unbound
 

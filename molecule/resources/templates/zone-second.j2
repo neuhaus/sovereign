@@ -1,7 +1,7 @@
 ; {{ ansible_managed }}
-; A second mail domain on the same server: everything points at the mail host
-; of the first domain.
-$ORIGIN {{ sovtest_second_domain }}.
+; A further mail domain on the same server (the second one and the IDN one):
+; everything points at the mail host of the first domain.
+$ORIGIN {{ sovtest_zone }}.
 $TTL 300
 @               IN SOA  ns.{{ sovtest_domain }}. hostmaster.{{ sovtest_domain }}. 2 3600 600 86400 300
 @               IN NS   ns.{{ sovtest_domain }}.
@@ -15,5 +15,5 @@ _dmarc          IN TXT  "v=DMARC1; p=reject"
 _mta-sts        IN TXT  "v=STSv1; id=2026110701"
 ; DNS-01 through the first domain's acme subzone (certbot_challenge: dns).
 {% for name in ['mta-sts', 'autoconfig', 'autodiscover'] %}
-_acme-challenge.{{ name }} IN CNAME {{ name }}.{{ sovtest_second_domain }}.acme.{{ sovtest_domain }}.
+_acme-challenge.{{ name }} IN CNAME {{ name }}.{{ sovtest_zone }}.acme.{{ sovtest_domain }}.
 {% endfor %}

@@ -8,6 +8,8 @@ A few rules apply throughout: Debian packages only, every handler checks the con
 
 Stops early on anything unsupported: an old ansible-core, or a system other than Debian 13 or Testing. It sets the `sovereign_debian_track` fact, which is the only place the release is determined. Testing is recognised by `/sid` in `/etc/debian_version`, which it shares with unstable, because Testing has no stable version number to test for.
 
+**Domain names in Unicode (IDN)** are converted here, once, to their ASCII form (A-label, IDNA2008): `grüße.example.org` becomes `xn--gre-6ka8l.example.org`. This applies to the domains in `mail_domains`, `certbot_domains`, mailbox and alias addresses and the members of shared collections; the later roles see only A-labels. The conversion runs on the server with Debian's `python3-idna`, because Python's built-in codec implements the older IDNA2003, which turns `ß` into `ss` and so gives a different domain (`xn--grsse-lva.example.org`). Names that IDNA2008 doesn't allow, upper case among them, stop the run. The role also passes on the other spellings of each domain (`sovereign_domain_spellings`, `sovereign_domain_unicode`) to maildb and rspamd. Variables given with `-e` rank above the converted values, so mail settings must not be passed that way.
+
 ## kernel
 
 Kernel settings that close the usual paths from a taken-over service into the kernel: no BPF, user namespaces, io_uring, userfaultfd or performance events for normal users, kernel addresses and log only for root, no ptrace even between processes of the same user, no loading another kernel at runtime, no ICMP redirects or source routing. Several of these differ from Debian's defaults (`ptrace_scope`, `kptr_restrict`, user namespaces, io_uring, redirects); the rest are set anyway, so a change of default can't undo them. systemd sets up the sandboxes and IP filters as root, so they still work. Network protocols and file systems no mail server needs (DCCP, SCTP, RDS, TIPC, HFS, UDF and others) can't be loaded, also not on demand.
@@ -96,6 +98,8 @@ SQLite, with no database server: one file to back up, and no credentials to mana
 
 Every mail domain must have `postmaster@` and `abuse@` (`maildb_required_localparts`); the check runs before the database changes.
 
+**Domains are stored as A-labels,** with every spelling a lookup may use in `domain_names`: the A-label, the U-label, and the U-label case-folded the way Postfix folds lookup keys (`ß` becomes `ss`). Postfix and Dovecot resolve a domain through that table, so `user@grüße.example.org` and `user@xn--gre-6ka8l.example.org` are the same mailbox, for delivery and for login. Since Postfix folds `grüße` to `grüsse` before it looks the name up, the folded name has to be stored, which means mail to `grüsse.example.org` (to IDNA2008 another domain) is accepted too. It reaches this server only if that domain's MX points here, and it gets no DKIM signature.
+
 Users change their password in Roundcube, so the role cannot simply compare hashes. It stores the hash last taken from the inventory (`inventory_password`) and compares that. A changed hash there means an admin reset, which applies once, so no flag has to be removed afterwards. The rejected alternative was a `reset_password: true` flag, which overwrites the user's password on every run until someone removes it.
 
 **Revoking access ends open sessions.** A database change alone only stops new logins, so the role compares the database with the inventory before syncing and the dovecot role kicks every mailbox whose password is reset, that is removed or disabled, or that loses or changes an app password. Sessions can't be matched to the app password they used, so that last case ends all of the mailbox's sessions.
@@ -132,7 +136,19 @@ Attachments go to ClamAV (see [clamav](#clamav)); a virus rejects the message. A
 
 Redis (Bayes data, rate limits) listens only on a Unix socket (`rspamd_redis_socket`, mode 0770, group `redis`, which `_rspamd` joins), no TCP port: other local users can't reach it. Its settings are in `/etc/redis/sovereign.conf`, which includes Debian's `redis.conf` and overrides parts of it; a drop-in starts Redis with that file. `redis.conf` itself is a conffile and stays Debian's.
 
-One DKIM key per domain (RSA, 3072 bits: `rspamd_dkim_key_bits`), generated once and never replaced. RSA rather than Ed25519, which Gmail and Microsoft don't verify (RFC 8463 would need both signatures). The web interface is reachable from localhost only, and Debian's default controller password is replaced.
+**Scores** are Rspamd's own. `rspamd_symbol_scores` replaces the weight of single symbols (symbol name: weight; 0 keeps the rule but gives it no score), for example:
+
+```yaml
+rspamd_symbol_scores:
+  R_MIXED_CHARSET: 1.0
+  FROM_NEEDS_ENCODING: 0
+  SUBJECT_NEEDS_ENCODING: 0
+  TO_NEEDS_ENCODING: 0
+```
+
+These are the symbols that internationalised mail hits. Measured with Rspamd 3.12: `R_MIXED_CHARSET` (weight 5.0) gives 1.25 to 5.0 for any umlaut in the subject, also in ordinary German mail with encoded words, the more such words the higher; it is meant for words mixing scripts, such as Latin with Cyrillic look-alikes. `FROM_NEEDS_ENCODING`, `SUBJECT_NEEDS_ENCODING` and `TO_NEEDS_ENCODING` (1.0 each) count raw UTF-8 in headers, which RFC 6532 allows in mail sent with SMTPUTF8; Rspamd doesn't check whether it was. A test message from a UTF-8 address with a German subject reached "add header" (`X-Spam-Status: Yes`), which many mail clients show as spam. Setting the three to 0 also stops them scoring raw 8-bit headers in mail sent without SMTPUTF8.
+
+One DKIM key per domain (RSA, 3072 bits: `rspamd_dkim_key_bits`), generated once and never replaced. Rspamd signs with the domain written in `From:` and looks for the key under that name. For an IDN domain, the key file is named after the A-label, with a link from the U-label. Mail with the A-label in `From:` is signed with `d=` as A-label. Mail with the U-label in `From:` (sent with SMTPUTF8) gets `d=` as U-label, as RFC 8616 recommends. Verifiers must then convert that name to the A-label before the DNS lookup; one that doesn't implement RFC 8616 (dkimpy, for example) can't find the key, and the signature fails there. `use_esld = false` signs with the full domain's key, not the registered domain's (Rspamd's default). RSA rather than Ed25519, which Gmail and Microsoft don't verify (RFC 8463 would need both signatures). The web interface is reachable from localhost only, and Debian's default controller password is replaced.
 
 ## clamav
 
@@ -175,6 +191,8 @@ The metrics port (9900) listens only on loopback without `monitoring_sources`, a
 **Lazy expunge** (`dovecot_lazy_expunge_days`) catches what the backups miss, mail that arrived and was deleted between two of them, and restores without restic. A deleted message is kept once even if it was copied (`lazy_expunge_only_last_instance`; Maildir hard-links copies). `EXPUNGED` has no lookup right, so clients do not list it, and does not count against the quota. Its saved date is the moment of deletion, so the retention starts then; Dovecot expunges older mail when the user's next IMAP or POP3 session ends or after the next delivery to them, so mail stays at least the retention and longer for a user who is idle. Users should know that deleted mail is kept that long.
 
 **Local sockets:** Dovecot's defaults open several sockets in `/run/dovecot` to every local user. Two of them are closed: the default LMTP listener (root only), through which any local process could deliver into any mailbox past Rspamd and ClamAV, while Postfix uses its own in its chroot; and the indexer (the mail user only). The others stay as they are: Dovecot itself refuses userdb lookups and listings to clients it did not start (`auth-userdb`), and the rest answer only DNS lookups or unused URLAUTH requests.
+
+**Internationalised mail (EAI):** `mail_utf8_extensions` turns on SMTPUTF8 in LMTP and UTF8=ACCEPT in IMAP. Postfix has SMTPUTF8 on by default (`compatibility_level`), but without it in LMTP it bounces mail from a UTF-8 address (5.6.7) instead of delivering it. Mailboxes with UTF-8 addresses are not supported (see "Later" in [PLAN.md](PLAN.md)). Dovecot sends the raw UTF-8 headers also to clients that didn't enable UTF8=ACCEPT.
 
 **A generic authentication socket** (`auth-external`, group `dovecot-auth`) lets local services check logins by joining the group. Dovecot does not need to know about them, and no role order depends on it.
 

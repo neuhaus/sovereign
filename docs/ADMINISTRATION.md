@@ -116,6 +116,8 @@ One server can host any number of mail domains. `alice@example.org` and `alice@e
           - autoconfig.example.net
           - autodiscover.example.net
 
+   A domain in Unicode (IDN) may be written as it is, in `mail_domains`, `certbot_domains` and in addresses: `grüße.example.org`, lower case only. The playbook works with the ASCII form (`xn--gre-6ka8l.example.org`, IDNA2008); DNS records and the names of the DKIM files use it. Use a tool that implements IDNA2008 to look it up, not IDNA2003 (Python's built-in `idna` codec, for example), which gives another name for `ß`, `ς` and some joiner characters: `python3 -c 'import idna; print(idna.encode("grüße.example.org").decode())'` with Debian's `python3-idna`. Users can log in and receive mail with either form.
+
 4. Run the playbook; it reissues the certificate with the same key, so TLSA records stay valid.
 5. Publish the new domain's DKIM record (`/var/lib/rspamd/dkim/example.net.sovereign.txt`) and its `_mta-sts` record, with the id from `/var/lib/sovereign/mta-sts-id`. **That id applies to all domains and changes when the policy changes,** for example when `mta_sts_mode` or `mta_sts_max_age` changes. Update it for every domain then.
 
