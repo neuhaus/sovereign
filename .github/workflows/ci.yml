@@ -67,6 +67,9 @@ jobs:
     needs: lint
     # Manual dispatches can choose GitHub's hosted ARM64 runner.
     runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-26.04-arm' || 'ubuntu-26.04' }}
+    # Backstop against runner or container infrastructure hanging; individual
+    # provisioning commands and the Molecule playbooks have shorter limits.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:

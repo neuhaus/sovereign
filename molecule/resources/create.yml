@@ -81,6 +81,11 @@
     - name: Install Python once the network is up
       ansible.builtin.command:
         argv:
+          # Bound the local incus client too: an inner timeout cannot help
+          # Ansible if incus exec itself stops responding.
+          - timeout
+          - --kill-after=10
+          - "330"
           - incus
           - exec
           - "{{ sovtest.sovtest_prefix }}-{{ item.name }}"
@@ -88,12 +93,21 @@
           - DEBIAN_FRONTEND=noninteractive
           - --
           - timeout
+          - --kill-after=10
           - "300"
           - sh
           - -c
           - >-
-            until getent hosts deb.debian.org >/dev/null; do sleep 2; done;
-            apt-get -q update && apt-get -qy install python3
+            deadline=$(( $(date +%s) + 120 ));
+            until getent hosts deb.debian.org >/dev/null; do
+              if [ "$(date +%s)" -ge "$deadline" ]; then
+                echo "Timed out waiting for DNS for deb.debian.org" >&2;
+                exit 1;
+              fi;
+              sleep 2;
+            done;
+            apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 -q update &&
+            apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 -qy install python3
       loop: "{{ molecule_yml.platforms }}"
       loop_control:
         label: "{{ item.name }}"
