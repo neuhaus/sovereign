@@ -1,5 +1,6 @@
 # Exact versions for CI, so that test runs stay comparable. They are the
-# versions of the local Molecule lab (Python 3.15).
+# versions of the controller/test toolchain; CI runs them on Ubuntu's Python
+# 3.14 and the local Molecule lab runs them on Python 3.15.
 # Update them together, deliberately: pip freeze in a venv that passes.
 ansible-compat==26.11.1
 ansible-core==2.22.1

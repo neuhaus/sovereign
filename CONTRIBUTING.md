@@ -13,7 +13,7 @@ The current state of the rebuild, decisions that go beyond the modernization pla
 Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`, also the remote ClamAV host in the remote-scanner scenario), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it). Scenarios: `trixie` (all features, local ClamAV), `testing` (the same on Debian Testing), `minimal` (Debian 13 with `roundcube_enabled`, `radicale_enabled` and `restic_enabled` all `false` and `clamav_mode: disabled`) and `remote-clamav` (Debian 13 with `clamav_mode: remote` using a clamd on `dns`).
 
 ```sh
-# The exact versions CI uses (Python 3.15):
+# The exact versions CI uses (Python 3.14):
 pip install -c constraints.txt -r test-requirements.txt
 ansible-galaxy collection install -r .github/collections-ci.yml
 
