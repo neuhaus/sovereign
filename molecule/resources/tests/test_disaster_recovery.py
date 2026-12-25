@@ -6,7 +6,13 @@ import uuid
 
 import pytest
 
-from conftest import mail_client, run_playbook, skip_without_roundcube, without_roundcube
+from conftest import (
+    mail_client,
+    run_playbook,
+    skip_without_radicale,
+    skip_without_restic,
+    skip_without_roundcube,
+)
 
 testinfra_hosts = ["mail"]
 
@@ -14,6 +20,11 @@ TESTS = pathlib.Path(__file__).parent
 SITE = TESTS.parents[2] / "site.yml"
 DB = "/var/lib/sovereign/maildb/mail.sqlite"
 BOB = "sovtest-bob-pass"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def needs_restic(sovtest_vars):
+    skip_without_restic(sovtest_vars)
 
 
 def key_fingerprint(instance, path):
@@ -37,8 +48,6 @@ def recovered(host, peer, sovtest_vars):
         extra_inventory.write_text("[mailservers]\nrecovery\n")
         run_playbook(host, TESTS / "disaster_recovery.yml", {"sovtest_recovery_dir": workdir}, extra_inventory=extra_inventory)
         site_args = {"extra_inventory": extra_inventory, "limit": "recovery"}
-        if without_roundcube(sovtest_vars):
-            site_args["skip_tags"] = "roundcube"
         run_playbook(host, SITE, {}, **site_args)
         run_playbook(host, TESTS / "disaster_recovery_finish.yml", {}, **site_args)
         # A second run of the playbook must not undo or change anything.
@@ -111,6 +120,7 @@ def test_webmail_works_with_the_restored_database(peer, recovered, sovtest_vars)
     assert client("web-login", recovered["ip"], "mail." + recovered["domain"], recovered["bob"], BOB)["ok"]
 
 
-def test_shared_calendar_is_back(recovered):
+def test_shared_calendar_is_back(recovered, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     props = "/var/lib/radicale/collections/collection-root/shared/family/.Radicale.props"
     assert recovered["host"].file(props).user == "radicale"

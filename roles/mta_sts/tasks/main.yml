@@ -9,6 +9,7 @@
     quiet: true
   vars:
     mta_sts_missing_names: "{{ mta_sts_domains | map('regex_replace', '^', 'mta-sts.') | list | difference(certbot_domains) }}"
+  when: nginx_enabled | default(true) | bool
 
 # --- Inbound: publish the policy ---------------------------------------------
 - name: Create the MTA-STS webroot
@@ -18,6 +19,7 @@
     owner: root
     group: root
     mode: "0755"
+  when: nginx_enabled | default(true) | bool
 
 - name: Write the MTA-STS policy
   ansible.builtin.template:
@@ -26,6 +28,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: nginx_enabled | default(true) | bool
 
 # The id in the _mta-sts TXT record must change with the policy: derive it
 # from the policy content, so it changes exactly when the policy does.
@@ -36,6 +39,7 @@
     group: root
     mode: "0644"
     content: "{{ lookup('ansible.builtin.template', 'mta-sts.txt.j2') | hash('sha1') | truncate(16, True, '') }}\n"
+  when: nginx_enabled | default(true) | bool
 
 - name: Configure the MTA-STS site
   ansible.builtin.template:
@@ -45,6 +49,7 @@
     group: root
     mode: "0644"
   notify: Nginx configuration changed
+  when: nginx_enabled | default(true) | bool
 
 - name: Enable the MTA-STS site
   ansible.builtin.file:
@@ -52,6 +57,18 @@
     dest: /etc/nginx/sites-enabled/sovereign-mta-sts.conf
     state: link
   notify: Nginx configuration changed
+  when: nginx_enabled | default(true) | bool
+
+- name: Remove the published policy when nginx is disabled
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ mta_sts_webroot }}"
+    - /var/lib/sovereign/mta-sts-id
+    - /etc/nginx/sites-enabled/sovereign-mta-sts.conf
+    - /etc/nginx/sites-available/sovereign-mta-sts.conf
+  when: not (nginx_enabled | default(true) | bool)
 
 # --- Outbound: enforce other domains' policies, DANE first ---------------------
 - name: Install postfix-mta-sts-resolver

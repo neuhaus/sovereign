@@ -5,7 +5,7 @@ dns is listed in monitoring_sources, pebble is not.
 
 import pytest
 
-from conftest import probe
+from conftest import probe, without_nginx
 
 testinfra_hosts = ["dns", "pebble"]
 
@@ -21,9 +21,12 @@ def mail_ip(sovtest_vars):
 
 
 @pytest.mark.parametrize("port", OPEN_PORTS)
-def test_open_ports_are_reachable(host, mail_ip, port):
+def test_open_ports_are_reachable(host, sovtest_vars, mail_ip, port):
     # Nothing listens on most of these ports yet; "refused" proves the firewall
     # let the connection through.
+    if port == 443 and without_nginx(sovtest_vars):
+        assert probe(host, mail_ip, port) == "timeout"
+        return
     assert probe(host, mail_ip, port) in ("open", "refused")
 
 

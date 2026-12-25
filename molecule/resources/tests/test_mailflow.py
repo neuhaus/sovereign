@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client, skip_without_roundcube
+from conftest import mail_client, skip_without_radicale, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -684,9 +684,11 @@ def test_moving_to_junk_trains_spam(host, client, ctx):
         ("clamav-freshclam", "clamav-freshclam", "/etc/clamav/sovereign/freshclam.conf"),
     ],
 )
-def test_service_uses_its_own_file_and_debians_stays_untouched(host, unit, package, ours):
+def test_service_uses_its_own_file_and_debians_stays_untouched(host, sovtest_vars, unit, package, ours):
     # Debian's conffiles stay as shipped: an edited one makes dpkg ask on an
     # update that changes it. The service runs with Sovereign's file.
+    if unit == "radicale":
+        skip_without_radicale(sovtest_vars)
     if unit == "redis-server":
         # Redis rewrites its process title; it reports its file itself.
         started_with = host.check_output("redis-cli -s /run/redis/redis-server.sock info server | grep ^config_file:")

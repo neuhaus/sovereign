@@ -95,17 +95,45 @@ def sandbox_props(host, unit, names):
     return shown
 
 
-def without_roundcube(sovtest_vars):
-    """Whether the scenario leaves out the roundcube role (sovtest_without_roundcube).
+def role_enabled(sovtest_vars, name):
+    """Whether an optional role is enabled (its `<name>_enabled` flag)."""
+    value = sovtest_vars.get(name + "_enabled", True)
+    if isinstance(value, str):
+        return value.strip().lower() not in {"", "0", "false", "no", "off"}
+    return bool(value)
 
-    Debian Testing has no Roundcube packages at times; see docs/STATUS.md.
-    """
-    return bool(sovtest_vars.get("sovtest_without_roundcube", False))
+
+def without_restic(sovtest_vars):
+    return not role_enabled(sovtest_vars, "restic")
+
+
+def skip_without_restic(sovtest_vars):
+    if without_restic(sovtest_vars):
+        pytest.skip("restic is disabled in this scenario")
+
+
+def without_roundcube(sovtest_vars):
+    """Roundcube is inactive when disabled itself or when nginx is disabled."""
+    return not (role_enabled(sovtest_vars, "roundcube") and role_enabled(sovtest_vars, "nginx"))
 
 
 def skip_without_roundcube(sovtest_vars):
     if without_roundcube(sovtest_vars):
-        pytest.skip("roundcube role left out: no Roundcube packages in this release (docs/STATUS.md)")
+        pytest.skip("Roundcube is disabled in this scenario")
+
+
+def without_radicale(sovtest_vars):
+    """Radicale is inactive when disabled itself or when nginx is disabled."""
+    return not (role_enabled(sovtest_vars, "radicale") and role_enabled(sovtest_vars, "nginx"))
+
+
+def skip_without_radicale(sovtest_vars):
+    if without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled in this scenario")
+
+
+def without_nginx(sovtest_vars):
+    return not role_enabled(sovtest_vars, "nginx")
 
 
 @pytest.fixture(scope="module")
@@ -166,7 +194,7 @@ def mail_client(instance):
 FACT_CACHE = tempfile.mkdtemp(prefix="sovtest-facts-")
 
 
-def run_playbook(host, playbook, variables, extra_inventory=None, limit=None, skip_tags=None, expect_failure=False):
+def run_playbook(host, playbook, variables, extra_inventory=None, limit=None, expect_failure=False):
     """Run a playbook with the scenario's inventory.
 
     Returns the changed count of the last host, or the output if it must fail.
@@ -177,8 +205,6 @@ def run_playbook(host, playbook, variables, extra_inventory=None, limit=None, sk
         command += ["-i", str(extra_inventory)]
     if limit:
         command += ["--limit", limit]
-    if skip_tags:
-        command += ["--skip-tags", skip_tags]
     with tempfile.NamedTemporaryFile("w", suffix=".json") as extra_vars:
         json.dump(variables, extra_vars)
         extra_vars.flush()

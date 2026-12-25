@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from conftest import mail_client
+from conftest import mail_client, skip_without_restic, without_nginx, without_radicale
 
 testinfra_hosts = ["mail"]
 
@@ -68,7 +68,11 @@ def test_system_running_without_failed_units(rebooted):
         "postfix-mta-sts-resolver",
     ],
 )
-def test_service_started(host, rebooted, service):
+def test_service_started(host, rebooted, sovtest_vars, service):
+    if service == "nginx" and without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
+    if service == "radicale" and without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled in this scenario")
     assert host.service(service).is_running
 
 
@@ -76,7 +80,9 @@ def test_service_started(host, rebooted, service):
     "timer",
     ["certbot.timer", "sovereign-backup.timer", "sovereign-support-status.timer", "sovereign-mailqueue-metrics.timer"],
 )
-def test_timer_active(host, rebooted, timer):
+def test_timer_active(host, rebooted, sovtest_vars, timer):
+    if timer.startswith("sovereign-backup"):
+        skip_without_restic(sovtest_vars)
     assert host.service(timer).is_running
 
 

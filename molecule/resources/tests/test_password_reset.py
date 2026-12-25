@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-from conftest import mail_client, run_playbook
+from conftest import mail_client, run_playbook, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -84,13 +84,14 @@ def wait_for(check, seconds=30):
     return False
 
 
-def test_mailbox_lifecycle_and_reset(host, peer, client, ctx, apply_roles):
+def test_mailbox_lifecycle_and_reset(host, peer, client, ctx, apply_roles, sovtest_vars):
     initial, by_user, first_reset, second_reset = (
         "sovtest-dave-initial",
         "sovtest-dave-by-user",
         "sovtest-dave-first-reset",
         "sovtest-dave-second-reset",
     )
+    skip_without_roundcube(sovtest_vars)
     hash_initial, hash_first, hash_second = (new_hash(host, p) for p in (initial, first_reset, second_reset))
     try:
         # A new mailbox gets its initial password.

@@ -1,0 +1,12 @@
+---
+- name: Remove autoconfiguration files when disabled
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ autoconfig_webroot }}"
+    - "{{ autoconfig_mobileconfig_src }}"
+    - /usr/local/sbin/sovereign-sign-mobileconfig
+    - /etc/letsencrypt/renewal-hooks/deploy/sovereign-mobileconfig
+    - /etc/nginx/sites-enabled/sovereign-autoconfig.conf
+    - /etc/nginx/sites-available/sovereign-autoconfig.conf

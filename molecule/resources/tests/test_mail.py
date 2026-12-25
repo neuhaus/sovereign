@@ -7,7 +7,15 @@ import time
 
 import pytest
 
-from conftest import mail_client, run_playbook, sandbox_props, without_roundcube
+from conftest import (
+    mail_client,
+    run_playbook,
+    sandbox_props,
+    without_nginx,
+    without_radicale,
+    without_restic,
+    without_roundcube,
+)
 
 testinfra_hosts = ["mail"]
 
@@ -67,7 +75,11 @@ def test_pebble_issuance_root_trusted(host):
 @pytest.mark.parametrize("unit", ["rspamd.service", "php*-fpm.service", "postfix.service", "nginx.service", "dovecot.service", "radicale.service", "postsrsd.service", "fail2ban.service", "clamav-daemon.service", "clamav-freshclam.service"])
 def test_service_sandboxed(host, sovtest_vars, unit):
     if unit.startswith("php") and without_roundcube(sovtest_vars):
-        pytest.skip("Roundcube and its PHP-FPM pool are absent from this release")
+        pytest.skip("Roundcube is disabled in this scenario")
+    if unit == "nginx.service" and without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
+    if unit == "radicale.service" and without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled in this scenario")
     name = host.check_output("systemctl list-units --type=service --all --no-legend --plain %s | cut -d' ' -f1", unit).split()[0]
     expected = {
         "ProtectSystem": "strict",
@@ -85,7 +97,7 @@ def test_php_fpm_capabilities(host, sovtest_vars):
     # Only what the master needs to switch to the pool users and hand the
     # socket to nginx; no CAP_DAC_OVERRIDE (/run/php is handed to root).
     if without_roundcube(sovtest_vars):
-        pytest.skip("Roundcube and its PHP-FPM pool are absent from this release")
+        pytest.skip("Roundcube is disabled in this scenario")
     name = host.check_output("systemctl list-units --type=service --all --no-legend --plain 'php*-fpm.service' | cut -d' ' -f1").split()[0]
     caps = host.check_output("systemctl show -p CapabilityBoundingSet --value %s", name).split()
     assert sorted(caps) == ["cap_chown", "cap_kill", "cap_setgid", "cap_setuid"], caps
@@ -131,7 +143,11 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
     # empty /var) or an empty node with mode 0, so even its root master sees
     # nothing there.
     if unit.startswith("php") and without_roundcube(sovtest_vars):
-        pytest.skip("Roundcube and its PHP-FPM pool are absent from this release")
+        pytest.skip("Roundcube is disabled in this scenario")
+    if unit == "nginx.service" and without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
+    if unit == "radicale.service" and without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled in this scenario")
     pid = host.check_output("systemctl show -p MainPID --value %s", service_name(host, unit))
     checked = []
     for path in [p for p in SECRETS if p not in NEEDED.get(unit, [])] + OTHER_SERVICE[unit]:
@@ -144,7 +160,11 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
         assert inside.rc == 0 and inside.stdout.splitlines() in ([], ["0"]), (path, inside.stdout[:200], inside.stderr)
         checked.append(path)
     # The ones that matter most must exist here, or the test proves nothing.
-    must = {"/var/vmail", "/var/lib/radicale", "/etc/restic", "/run/restic"}
+    must = {"/var/vmail"}
+    if not without_radicale(sovtest_vars):
+        must.add("/var/lib/radicale")
+    if not without_restic(sovtest_vars):
+        must.update(("/etc/restic", "/run/restic"))
     must -= set(NEEDED.get(unit, []))
     assert must <= set(checked), checked
 
@@ -221,7 +241,9 @@ def test_auth_workers_are_limited(host, peer, sovtest_vars):
     assert counts and max(counts) - 1 <= 4, counts
 
 
-def test_nginx_capabilities(host):
+def test_nginx_capabilities(host, sovtest_vars):
+    if without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
     caps = host.check_output("systemctl show -p CapabilityBoundingSet --value nginx.service").split()
     assert sorted(caps) == sorted(
         ["cap_net_bind_service", "cap_setuid", "cap_setgid", "cap_chown", "cap_dac_override", "cap_kill"]
@@ -232,7 +254,7 @@ def test_nginx_sees_the_webmail_after_a_fresh_install(host, sovtest_vars):
     # The sandbox mounts /var/lib/roundcube only if it existed when nginx
     # started; the Roundcube role restarts nginx after installing it.
     if without_roundcube(sovtest_vars):
-        pytest.skip("Roundcube is absent from this release")
+        pytest.skip("Roundcube is disabled in this scenario")
     pid = host.check_output("systemctl show -p MainPID --value nginx.service")
     assert host.run("nsenter -t %s -m -- test -f /var/lib/roundcube/public_html/index.php", pid).rc == 0
 
@@ -296,8 +318,12 @@ def connects(host, user, port, address="127.0.0.1"):
     ],
 )
 def test_only_their_users_reach_loopback_ports(host, sovtest_vars, port, allowed, refused):
+    if port == 5232 and without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled in this scenario")
     if without_roundcube(sovtest_vars):
         refused = [user for user in refused if user != "roundcube"]
+    if without_radicale(sovtest_vars):
+        refused = [user for user in refused if user != "radicale"]
     assert {u: connects(host, u, port) for u in allowed} == {u: True for u in allowed}
     assert {u: connects(host, u, port) for u in refused} == {u: False for u in refused}
 
@@ -338,6 +364,8 @@ def test_only_their_users_reach_dovecot_sockets(host, path, allowed, refused):
 def test_service_cannot_connect_out(host, sovtest_vars, unit, local_port):
     # Only loopback: a process in the service's cgroup can't reach another
     # host. Radicale serves nginx; fail2ban asks Unbound for DNS.
+    if unit == "radicale" and without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled in this scenario")
     if host.run("systemd-detect-virt --container --quiet").rc == 0:
         pytest.skip("cgroup IP filtering needs a VM")
     cgroup = "/sys/fs/cgroup/system.slice/%s.service/cgroup.procs" % unit

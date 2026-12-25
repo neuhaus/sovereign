@@ -4,7 +4,7 @@ import pathlib
 
 import pytest
 
-from conftest import apple_profile, run_playbook
+from conftest import apple_profile, run_playbook, without_nginx
 
 testinfra_hosts = ["mail"]
 
@@ -62,6 +62,8 @@ def test_renewal_timer_enabled(host):
 
 
 def test_acme_challenge_served_on_port_80(host, peer, sovtest_vars):
+    if without_nginx(sovtest_vars):
+        pytest.skip("with nginx disabled certbot uses its standalone challenge")
     host.check_output(
         "mkdir -p /var/www/acme/.well-known/acme-challenge"
         " && printf token > /var/www/acme/.well-known/acme-challenge/sovtest"
@@ -76,6 +78,8 @@ def test_acme_challenge_served_on_port_80(host, peer, sovtest_vars):
 
 
 def test_http_redirects_to_https(host, peer, sovtest_vars):
+    if without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
     result = peer("dns").check_output(
         "curl -s -o /dev/null -w '%%{http_code} %%{redirect_url}' -H 'Host: mail.%s' http://%s/x?y=1",
         sovtest_vars["sovtest_domain"],
@@ -84,7 +88,7 @@ def test_http_redirects_to_https(host, peer, sovtest_vars):
     assert result == "301 https://mail.%s/x?y=1" % sovtest_vars["sovtest_domain"]
 
 
-def test_forced_renewal_keeps_key_and_runs_deploy_hook(host, live, domains):
+def test_forced_renewal_keeps_key_and_runs_deploy_hook(host, live, domains, sovtest_vars):
     key_before = spki_sha256(host, live)
     serial_before = host.check_output("openssl x509 -in %s/cert.pem -noout -serial", live)
     host.run("rm -f /run/sovereign/certbot-deployed")
@@ -95,7 +99,8 @@ def test_forced_renewal_keeps_key_and_runs_deploy_hook(host, live, domains):
     assert spki_sha256(host, live) == key_before
     assert host.check_output("openssl x509 -in %s/cert.pem -noout -serial", live) != serial_before
     assert host.file("/run/sovereign/certbot-deployed").exists
-    assert host.service("nginx").is_running
+    if not without_nginx(sovtest_vars):
+        assert host.service("nginx").is_running
 
     # The Apple profiles are signed again with the renewed certificate.
     _, _, signer = apple_profile(host, "autoconfig." + domains[0].split(".", 1)[1])

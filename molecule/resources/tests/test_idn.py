@@ -13,7 +13,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client, skip_without_roundcube
+from conftest import mail_client, skip_without_radicale, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -109,7 +109,8 @@ def test_one_mailbox_for_both_spellings(client, ctx):
 
 # Radicale takes the user name Dovecot settled on: logging in with the
 # U-label reaches the collections of the A-label user.
-def test_dav_login_in_unicode_is_the_same_user(client, ctx):
+def test_dav_login_in_unicode_is_the_same_user(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     path = "/" + ctx["user_ascii"] + "/"
     for login in ("user_ascii", "user_unicode"):
         result = client("dav", ctx["ip"], ctx["dav"], "PROPFIND", path, ctx[login], PASSWORD)

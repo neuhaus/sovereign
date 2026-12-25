@@ -12,10 +12,13 @@ findtime = {{ fail2ban_findtime }}
 maxretry = {{ fail2ban_maxretry }}
 ignoreip = {{ (['127.0.0.1/8', '::1'] + fail2ban_ignoreip) | join(' ') }}
 {% for jail, settings in fail2ban_jails | dictsort %}
+{% if (jail not in ['nginx-http-auth', 'roundcube-auth'] or (roundcube_active | default(true) | bool))
+      and (jail != 'radicale' or (radicale_active | default(true) | bool)) %}
 
 [{{ jail }}]
 enabled = true
 {% for key, value in (settings | default({}, true)) | dictsort %}
 {{ key }} = {{ value }}
 {% endfor %}
+{% endif %}
 {% endfor %}

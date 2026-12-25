@@ -10,7 +10,14 @@ import uuid
 
 import pytest
 
-from conftest import mail_client, skip_without_roundcube, without_roundcube
+from conftest import (
+    mail_client,
+    skip_without_radicale,
+    skip_without_roundcube,
+    without_nginx,
+    without_radicale,
+    without_roundcube,
+)
 
 testinfra_hosts = ["mail"]
 
@@ -87,6 +94,8 @@ def test_hsts_header(host, ctx, sovtest_vars, site, auth, path):
     if site == "web":
         # The webmail host has no HTTPS site while Roundcube is absent.
         skip_without_roundcube(sovtest_vars)
+    if site == "dav":
+        skip_without_radicale(sovtest_vars)
     vhost = ctx[site]
     # An empty argument would reach curl as '' and be rejected.
     login = ("-u " + WEBMAIL_AUTH + " ") if auth else ""
@@ -170,8 +179,12 @@ def test_csp_report_endpoint_accepts_only_post(host, ctx, sovtest_vars):
 @pytest.mark.parametrize("site", ["web", "dav", "mta-sts", "autoconfig"])
 @pytest.mark.parametrize("method", ["GET", "OPTIONS"])
 def test_no_cors_headers(host, ctx, sovtest_vars, site, method):
+    if without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
     if site == "web":
         skip_without_roundcube(sovtest_vars)
+    if site == "dav":
+        skip_without_radicale(sovtest_vars)
     name = ctx[site] if site in ctx else "%s.%s" % (site, ctx["domain"])
     login = ("-u " + WEBMAIL_AUTH + " ") if site == "web" else ""
     raw = host.check_output(
@@ -233,20 +246,23 @@ def test_scanner_paths_reveal_nothing(host, ctx, sovtest_vars, path):
         )
 
     d = ctx["domain"]
+    if without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
     answers = {
-        ctx["dav"]: code(ctx["dav"]),
         "mta-sts." + d: code("mta-sts." + d),
         "autoconfig." + d: code("autoconfig." + d),
         "autodiscover." + d: code("autodiscover." + d),
-        "CalDAV with login": code(ctx["dav"], "-u '%s:%s'" % (ctx["alice"], ALICE)),
         "port 80": host.check_output("curl -s --path-as-is -o /dev/null -w '%%{http_code}' http://127.0.0.1%s", path),
     }
     expected = {
-        ctx["dav"]: {"401"},
         "mta-sts." + d: {"404"}, "autoconfig." + d: {"404"}, "autodiscover." + d: {"404"},
-        "CalDAV with login": {"403", "404"},
         "port 80": {"301"},
     }
+    if not without_radicale(sovtest_vars):
+        answers[ctx["dav"]] = code(ctx["dav"])
+        answers["CalDAV with login"] = code(ctx["dav"], "-u '%s:%s'" % (ctx["alice"], ALICE))
+        expected[ctx["dav"]] = {"401"}
+        expected["CalDAV with login"] = {"403", "404"}
     if not without_roundcube(sovtest_vars):
         answers[ctx["web"]] = code(ctx["web"])
         answers["webmail with login"] = code(ctx["web"], "-u " + WEBMAIL_AUTH)
@@ -256,8 +272,10 @@ def test_scanner_paths_reveal_nothing(host, ctx, sovtest_vars, path):
     assert not wrong, wrong
 
 
-def test_only_nginx_serves_http(host):
+def test_only_nginx_serves_http(host, sovtest_vars):
     # No Apache pulled in by the PHP packages.
+    if without_nginx(sovtest_vars):
+        pytest.skip("nginx is disabled in this scenario")
     installed = host.check_output("dpkg-query -W -f '${db:Status-Abbrev}${Package}\\n'")
     assert not [line for line in installed.splitlines() if line.startswith("ii") and "apache2" in line]
 
@@ -398,16 +416,18 @@ def test_password_service_needs_the_current_password(host, ctx, sovtest_vars):
     assert host.check_output("sqlite3 %s %s", DB, stored) == before
 
 
-def test_password_service_only_for_roundcube(host, ctx):
+def test_password_service_only_for_roundcube(host, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     socket = host.file("/run/sovereign-passwd.sock")
     assert socket.is_socket and (socket.user, socket.group, socket.mode) == ("root", "sovereign-passwd", 0o660)
     result = host.run("runuser -u www-data -- python3 -c %s %s %s %s", PASSWD_REQUEST, ctx["carol"], "x", "y" * 12)
     assert result.rc != 0 and "Permission denied" in result.stderr
 
 
-def test_maildb_does_not_see_changed_password_as_a_difference(host):
+def test_maildb_does_not_see_changed_password_as_a_difference(host, sovtest_vars):
     # The role compares the inventory with the hash it last applied, not the
     # live one (test_password_change above changed carol's).
+    skip_without_roundcube(sovtest_vars)
     live = host.check_output("sqlite3 %s %s", DB, "SELECT password FROM mailboxes WHERE localpart = 'carol'")
     export = host.check_output("sqlite3 -batch -noheader %s '.read /var/lib/sovereign/export.sql'", DB)
     assert "mailbox|carol@" in export and live not in export
@@ -420,13 +440,15 @@ def dav(client, ctx, method, path, user="", password="", body=""):
     return client("dav", ctx["ip"], ctx["dav"], method, path, user, password, body)
 
 
-def test_radicale_only_on_loopback(host):
+def test_radicale_only_on_loopback(host, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     assert host.service("radicale").is_running
     assert host.socket("tcp://127.0.0.1:5232").is_listening
     assert not host.socket("tcp://0.0.0.0:5232").is_listening
 
 
 def test_auth_socket_only_for_its_group(host, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     socket_file = host.file("/run/dovecot/auth-external")
     assert socket_file.is_socket
     assert (socket_file.group, socket_file.mode) == ("dovecot-auth", 0o660)
@@ -438,43 +460,51 @@ def test_auth_socket_only_for_its_group(host, sovtest_vars):
     assert host.run("runuser -u radicale -- test -w /run/dovecot/auth-external").rc == 0
 
 
-def test_certificate_verified_on_dav(host, ctx):
+def test_certificate_verified_on_dav(host, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     code = host.check_output("curl -s -o /dev/null -w '%%{http_code}' --resolve %s:443:127.0.0.1 https://%s/", ctx["dav"], ctx["dav"])
     assert code != "000"
 
 
 @pytest.mark.parametrize("path", ["/.well-known/caldav", "/.well-known/carddav"])
-def test_service_discovery_redirects(client, ctx, path):
+def test_service_discovery_redirects(client, ctx, sovtest_vars, path):
+    skip_without_radicale(sovtest_vars)
     result = dav(client, ctx, "GET", path)
     assert result["status"] in (301, 302, 303, 307, 308), result
 
 
 @pytest.mark.parametrize("path", ["/", "/.web", "/.web/"])
-def test_no_page_without_login(client, ctx, path):
+def test_no_page_without_login(client, ctx, sovtest_vars, path):
     # The web interface is off; its redirect and placeholder would name the server software.
+    skip_without_radicale(sovtest_vars)
     result = dav(client, ctx, "GET", path)
     assert result["status"] == 404 and "Radicale" not in result["body"], result
 
 
-def test_propfind_requires_authentication(client, ctx):
+def test_propfind_requires_authentication(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     assert dav(client, ctx, "PROPFIND", "/" + ctx["alice"] + "/")["status"] == 401
 
 
-def test_propfind_with_main_password(client, ctx):
+def test_propfind_with_main_password(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     assert dav(client, ctx, "PROPFIND", "/" + ctx["alice"] + "/", ctx["alice"], ALICE)["status"] == 207
 
 
-def test_propfind_with_app_password(client, ctx):
+def test_propfind_with_app_password(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     assert dav(client, ctx, "PROPFIND", "/" + ctx["alice"] + "/", ctx["alice"], ALICE_APP)["status"] == 207
 
 
-def test_propfind_with_wrong_password(client, ctx):
+def test_propfind_with_wrong_password(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     assert dav(client, ctx, "PROPFIND", "/" + ctx["alice"] + "/", ctx["alice"], "wrong-password")["status"] == 401
 
 
-def test_wrong_password_does_not_delay_other_users(client, ctx):
+def test_wrong_password_does_not_delay_other_users(client, ctx, sovtest_vars):
     # Dovecot's auth penalty would otherwise apply to all CalDAV users together
     # (Radicale sends no client address) and lock them out.
+    skip_without_radicale(sovtest_vars)
     for _ in range(3):
         assert dav(client, ctx, "PROPFIND", "/" + ctx["alice"] + "/", ctx["alice"], "wrong-password")["status"] == 401
     # Measured by the client, best of three: a penalty would delay all of them, a
@@ -484,17 +514,20 @@ def test_wrong_password_does_not_delay_other_users(client, ctx):
     assert min(r["elapsed"] for r in results) < 2, results
 
 
-def test_parallel_logins(client, ctx):
+def test_parallel_logins(client, ctx, sovtest_vars):
     # Radicale handles requests in threads; each needs its own Dovecot connection id.
+    skip_without_radicale(sovtest_vars)
     results = client("dav-parallel", ctx["ip"], ctx["dav"], "/" + ctx["alice"] + "/", ctx["alice"], ALICE, "12")
     assert results["statuses"] == [207] * 12, results
 
 
-def test_users_cannot_read_each_other(client, ctx):
+def test_users_cannot_read_each_other(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     assert dav(client, ctx, "PROPFIND", "/" + ctx["alice"] + "/", ctx["bob"], BOB)["status"] == 403
 
 
-def test_calendar_roundtrip(client, ctx):
+def test_calendar_roundtrip(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     calendar = "/%s/cal-%s/" % (ctx["alice"], uuid.uuid4().hex[:8])
     assert dav(client, ctx, "MKCOL", calendar, ctx["alice"], ALICE, MKCOL_CALENDAR)["status"] == 201
     assert dav(client, ctx, "PUT", calendar + "event.ics", ctx["alice"], ALICE, EVENT)["status"] == 201
@@ -513,7 +546,8 @@ EVENT = (
 )
 
 
-def test_shared_calendar_for_members_only(client, ctx):
+def test_shared_calendar_for_members_only(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     shared = "/shared/family/"
     member_a = dav(client, ctx, "PROPFIND", shared, ctx["alice"], ALICE)
     assert member_a["status"] == 207 and "Family" in member_a["body"] and "calendar" in member_a["body"], member_a
@@ -535,7 +569,9 @@ def test_shared_calendar_for_members_only(client, ctx):
 
 @pytest.mark.parametrize("jail", ["nginx-http-auth", "roundcube-auth", "radicale"])
 def test_web_login_jails_active(host, sovtest_vars, jail):
-    if jail != "radicale":
+    if jail == "radicale":
+        skip_without_radicale(sovtest_vars)
+    else:
         skip_without_roundcube(sovtest_vars)
     assert "Journal matches" in host.check_output("fail2ban-client status %s", jail)
 
@@ -551,7 +587,9 @@ def test_web_login_jails_active(host, sovtest_vars, jail):
     ],
 )
 def test_failed_web_logins_get_banned(host, attacker, sovtest_vars, ctx, jail, allowed, attempt):
-    if jail != "radicale":
+    if jail == "radicale":
+        skip_without_radicale(sovtest_vars)
+    else:
         skip_without_roundcube(sovtest_vars)
     attacker_ip = sovtest_vars["sovtest_ips"]["pebble"]
 

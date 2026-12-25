@@ -8,7 +8,7 @@ points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages
 
 | Phase | State | Notes |
 |---|---|---|
-| 0 Foundation | done | Molecule + incus, scenarios `trixie` and `testing`, GitHub Actions |
+| 0 Foundation | done | Molecule + incus, scenarios `trixie`, `testing` and `minimal`, GitHub Actions |
 | 1 Bloat removal | done | non-mail roles, EncFS, Tarsnap, ufw, Vagrant, legacy tests removed |
 | 2.1 Base system | done | nftables, fail2ban (journald), unattended-upgrades, systemd timers, node exporter |
 | 2.2 Unbound | done | DNSSEC-validating resolver, `trust-ad` in resolv.conf |
@@ -21,7 +21,7 @@ points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages
 | 3 GitOps admin | done | `maildb` mirrors the inventory, keeps passwords changed by users, a new hash resets; several mail domains |
 | 4 Extended tests | done | DANE, disaster recovery onto an empty instance, weekly run against Testing |
 | 5 Documentation | done | README, `docs/ADMINISTRATION.md`, `docs/DISK-ENCRYPTION.md`, `docs/BACKUP.md`, `docs/MIGRATION.md`, `docs/ROLES.md` |
-| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a hardware server, see "Open". Open: step 5 (optional roles) |
+| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a hardware server, see "Open". Step 5: optional `nginx`, `roundcube`, `radicale` and `restic` with single `*_enabled` flags |
 | 6 Split setup | open | VPS gateway + home server over WireGuard; first check what the OpenVZ VPS allows (DNAT) |
 
 ## Roles in `site.yml` (in order)
@@ -51,7 +51,8 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 | App passwords in webmail | refused from loopback by Dovecot | Roundcube accepts the session password as "current password"; an app password must not be enough to change the main password |
 | Radicale auth | own plugin `sovereign_radicale_auth` | see findings; neither the built-in type nor `python3-radicale-dovecot-auth` is usable |
 | Dovecot auth socket | `/run/dovecot/auth-external`, group `dovecot-auth`, mode 0660 | services join the group; Dovecot need not know them, and no role order depends on it |
-| Backups required | the restic role fails without repository and password | no server without backups by accident; to be revisited with the optional roles |
+| Backups required | `restic_enabled: true` by default; the role fails without repository and password | no server without backups by accident; `restic_enabled: false` is an explicit choice that backups happen elsewhere |
+| Optional roles | `nginx_enabled`, `roundcube_enabled`, `radicale_enabled`, `restic_enabled`, all `true` by default | installs may omit attack surface (webmail, web server, calendars) or back up externally with one flag each; disabling removes local packages, configs, services and credentials, but never mail, calendars or backup repositories |
 | Mail database location | `/var/lib/sovereign/maildb/`, owned by the password service's user `maildb-passwd` | the rollback journal needs a writable directory, and root runs scripts from `/var/lib/sovereign` |
 | Target hardware | 4 GB RAM | see ROLES.md, clamav |
 
@@ -140,11 +141,10 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 - **Roundcube is not in Debian Testing:** it was removed on 2026-12-15
   because updating it would introduce bug #1150492; 1.6.22+dfsg-1 is in
-  unstable only (checked 2026-12-25). The `testing` scenario leaves the
-  roundcube role out (`ANSIBLE_SKIP_TAGS`, `sovtest_without_roundcube`) and
-  skips its webmail tests. restic backs up only `mail.sqlite` there. Remove
-  these settings once `apt-cache policy roundcube-core` on Testing shows a
-  candidate again.
+  unstable only (checked 2026-12-25). The `testing` scenario sets the normal
+  `roundcube_enabled: false`; its webmail tests skip and restic omits the
+  Roundcube database. Remove that line once `apt-cache policy roundcube-core`
+  on Testing shows a candidate again.
 - **clamav role:** CI passes on both releases. On the pilot server AppArmor
   enforces both profiles with the local additions (reads from home
   directories refused, no DENIED entries otherwise), clamd runs with
@@ -275,12 +275,14 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   state left by earlier runs (a changed password, a kernel update waiting
   for a reboot).
 - Shared mail folders: not scheduled, see "Later" in [PLAN.md](PLAN.md).
-- Make roundcube, radicale and restic optional (`*_enabled`, decided, deferred).
-  A `when:` on the role is not enough: its public defaults still reach other
-  roles (restic's timers, the Roundcube database in the backup), and disabling
-  must also remove what is already there, above all Roundcube's nginx site and
-  PHP-FPM, which can write the mail database. Fresh installs with a role disabled
-  need the disabled path to work when nothing was ever installed.
+- Optional roles are implemented as `nginx_enabled`, `roundcube_enabled`,
+  `radicale_enabled` and `restic_enabled` (all default `true`). Dependent roles
+  read the same flags: restic omits disabled databases and paths, fail2ban
+  omits the corresponding jails, and disabling nginx removes Roundcube,
+  Radicale's web integration, autoconfiguration and inbound MTA-STS while
+  certbot switches to its standalone HTTP-01 challenge. Cleanup tasks run on
+  every disabled converge, so both fresh installs and later disabling keep
+  working and remain idempotent.
 - Unbound: systemd-resolved is masked when present; check on real servers.
 - BSI TR-03116-4 (Stand 2025) compared with the TLS settings: signature
   algorithms need no pin; TLS 1.3 only for clients stays a deliberate
@@ -299,8 +301,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   scenario installs the restic role and its timers again, and runs the backup,
   trigger, append-only, disaster recovery, monitoring and load tests without
   restic-specific exemptions.
-- CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix on
-  Debian 13 and Testing) on every push to `trixie`. The weekly run against
+- CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix with
+  Debian 13, Testing and the `minimal` scenario without optional roles) on
+  every push to `trixie`. The weekly run against
   Testing fires only from the default branch, `master`, which has no
   workflow yet: it hasn't run.
 - VM check by hand, not in CI: `mail` created with `incus init --vm` and 4 GiB

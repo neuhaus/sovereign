@@ -12,3 +12,7 @@
     state: restarted
     daemon_reload: true
   listen: Radicale configuration changed
+
+- name: Reload systemd after removing Radicale
+  ansible.builtin.systemd_service:
+    daemon_reload: true

@@ -25,6 +25,12 @@ certbot_server: https://acme-v02.api.letsencrypt.org/directory
 # Changing it reissues the certificate with the same key.
 certbot_challenge: http
 
+# With nginx_enabled: false, HTTP-01 cannot be served from a webroot; certbot
+# then binds port 80 itself for the challenge (standalone authenticator).
+certbot_effective_challenge: >-
+  {{ 'standalone' if certbot_challenge == 'http' and not (nginx_enabled | default(true) | bool)
+     else certbot_challenge }}
+
 # Where the DNS-01 responder listens (port 53; Unbound uses loopback only).
 # The address the default route leaves from, also behind NAT. No IPv6 address:
 # IPv4 only.

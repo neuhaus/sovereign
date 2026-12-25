@@ -1,4 +1,7 @@
 ---
+# Autoconfiguration is served by nginx, so it is on exactly when nginx is.
+autoconfig_enabled: "{{ nginx_enabled | default(true) | bool }}"
+
 # Mail client autoconfiguration for every mail domain:
 #   https://autoconfig.<domain>/mail/config-v1.1.xml (Thunderbird and others)
 #   https://autodiscover.<domain>/autodiscover/autodiscover.xml (Outlook)

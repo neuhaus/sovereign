@@ -1,0 +1,67 @@
+---
+# restic_enabled: false means backups are handled elsewhere. Remove the local
+# backup configuration and credentials, but never a repository: backups may
+# live on this server or elsewhere and are the operator's data.
+
+- name: Stop local backup timers
+  ansible.builtin.command:
+    argv: [systemctl, disable, --now, "{{ item }}"]
+  loop:
+    - sovereign-backup.timer
+    - sovereign-backup-prune.timer
+    - sovereign-backup-check.timer
+  register: restic_disable_timers
+  changed_when: restic_disable_timers.rc == 0
+  failed_when: false
+
+- name: Remove the local backup jobs
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}"
+    state: absent
+  loop:
+    - sovereign-backup.service
+    - sovereign-backup.timer
+    - sovereign-backup-prune.service
+    - sovereign-backup-prune.timer
+    - sovereign-backup-check.service
+    - sovereign-backup-check.timer
+  notify: Reload systemd after removing the backup jobs
+
+- name: Remove the backup host's account
+  ansible.builtin.user:
+    name: "{{ restic_trigger_user }}"
+    state: absent
+    remove: true
+
+- name: Remove the backup scripts and sudo rule
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /usr/local/sbin/sovereign-backup
+    - /usr/local/sbin/sovereign-backup-trigger
+    - /etc/sudoers.d/sovereign-backup-trigger
+    - /etc/tmpfiles.d/sovereign-restic.conf
+
+# These contain the repository password and settings, staging copies of
+# databases, and the backup metrics. The repository itself is never removed.
+- name: Remove local backup state
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/restic
+    - /run/restic
+    - /var/cache/restic
+    - "{{ restic_staging_dir }}"
+    - "{{ restic_metrics_dir }}/sovereign_backup.prom"
+    - "{{ restic_metrics_dir }}/sovereign_backup_attempt.prom"
+    - "{{ restic_metrics_dir }}/sovereign_backup_check.prom"
+    - "{{ restic_metrics_dir }}/sovereign_backup_check_attempt.prom"
+
+- name: Remove the restic package
+  ansible.builtin.apt:
+    name: restic
+    state: absent
+    purge: true
+    autoremove: true

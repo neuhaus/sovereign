@@ -1,0 +1,88 @@
+---
+# Webmail is optional. With roundcube_enabled: false (or without nginx) remove
+# the application, its PHP-FPM pool, site, database and user. The mail server,
+# mail database and calendars do not depend on any of it.
+
+- name: Remove Roundcube packages
+  ansible.builtin.apt:
+    name:
+      - roundcube
+      - roundcube-core
+      - roundcube-plugins
+      - roundcube-sqlite3
+      - php-fpm
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: Check for PHP configuration
+  ansible.builtin.stat:
+    path: /etc/php
+  register: roundcube_disable_php_dir
+
+- name: Find Roundcube's PHP-FPM pool files
+  ansible.builtin.find:
+    paths: /etc/php
+    patterns: roundcube.conf
+    recurse: true
+  register: roundcube_disable_pools
+  when: roundcube_disable_php_dir.stat.exists
+
+- name: Remove Roundcube's PHP-FPM pool files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ roundcube_disable_pools.files | default([]) }}"
+  loop_control:
+    label: "{{ item.path }}"
+  when: roundcube_disable_php_dir.stat.exists
+
+- name: Find PHP-FPM unit drop-in directories
+  ansible.builtin.find:
+    paths: /etc/systemd/system
+    patterns: "php*-fpm.service.d"
+    file_type: directory
+  register: roundcube_disable_dropin_dirs
+
+- name: Remove the PHP-FPM sandbox drop-ins
+  ansible.builtin.file:
+    path: "{{ item.path }}/sovereign-hardening.conf"
+    state: absent
+  loop: "{{ roundcube_disable_dropin_dirs.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Remove the webmail site and its guard files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/nginx/sites-enabled/sovereign-roundcube.conf
+    - /etc/nginx/sites-available/sovereign-roundcube.conf
+    - /etc/nginx/roundcube.htpasswd
+    - /usr/share/roundcube/plugins/password/drivers/sovereign.php
+    - /etc/roundcube
+    - /var/lib/roundcube-sovereign
+    - /var/lib/dbconfig-common/sqlite3/roundcube
+  register: roundcube_disable_files
+
+- name: Remove Roundcube's PHP user
+  ansible.builtin.user:
+    name: "{{ roundcube_user }}"
+    state: absent
+    remove: true
+
+- name: Check whether nginx is running
+  ansible.builtin.command:
+    argv: [systemctl, is-active, --quiet, nginx]
+  register: roundcube_disable_nginx
+  changed_when: false
+  failed_when: false
+
+- name: Reload nginx after removing the webmail site
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: reloaded
+  when:
+    - roundcube_disable_nginx.rc == 0
+    - roundcube_disable_files.changed

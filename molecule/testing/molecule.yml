@@ -3,20 +3,13 @@
 # testing in prepare.yml. Shared settings: .config/molecule/config.yml
 provisioner:
   name: ansible
-  # Debian Testing currently has no Roundcube packages (removed 2026-12-15;
-  # docs/STATUS.md): leave out the roundcube role and its tests. Remove these
-  # settings once Roundcube is back in Testing.
-  env:
-    ANSIBLE_SKIP_TAGS: roundcube
   inventory:
     group_vars:
       all:
         sovtest_target: testing
-        sovtest_without_roundcube: true
-        # Without the roundcube role there is no Roundcube database to copy.
-        restic_databases:
-          - name: mail.sqlite
-            path: /var/lib/sovereign/maildb/mail.sqlite
+        # Debian Testing currently has no Roundcube packages (removed
+        # 2026-12-15; docs/STATUS.md). Remove this once they are back.
+        roundcube_enabled: false
         # Prefix for incus instance, profile and network names (max. 15 chars).
         sovtest_prefix: sov-testing
         sovtest_subnet: 10.234.14

@@ -6,12 +6,17 @@ import uuid
 
 import pytest
 
-from conftest import without_roundcube
+from conftest import skip_without_restic, without_radicale, without_roundcube
 
 testinfra_hosts = ["mail"]
 
 ENV = "set -a; . /etc/restic/env; set +a; "
 MAILDB = "/var/lib/sovereign/maildb/mail.sqlite"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def needs_restic(sovtest_vars):
+    skip_without_restic(sovtest_vars)
 
 
 def restic(host, command):
@@ -63,7 +68,9 @@ def test_timers_enabled(host, timer):
 )
 def test_snapshot_contains(backup, sovtest_vars, path):
     if path == "/var/backups/sovereign/roundcube.sqlite" and without_roundcube(sovtest_vars):
-        pytest.skip("Roundcube is absent from this release, so there is no database to back up")
+        pytest.skip("Roundcube is disabled, so there is no database to back up")
+    if path.startswith("/var/lib/radicale/") and without_radicale(sovtest_vars):
+        pytest.skip("Radicale is disabled, so there is no calendar data to back up")
     assert path in backup
 
 

@@ -1,8 +1,8 @@
 # Backups and disaster recovery
 
-Restic backs up the server once a day, checks the repository once a week and applies the retention policy once a week (7 daily, 4 weekly, 6 monthly snapshots, see `roles/restic/defaults/main.yml`). **With a daily backup, a total loss can cost up to about a day of mail and changes**; mail that other servers could not deliver in the meantime is retried by them for several days. Backups are required: the playbook fails without a repository and password.
+Restic backs up the server once a day, checks the repository once a week and applies the retention policy once a week (7 daily, 4 weekly, 6 monthly snapshots, see `roles/restic/defaults/main.yml`). **With a daily backup, a total loss can cost up to about a day of mail and changes**; mail that other servers could not deliver in the meantime is retried by them for several days. Backups are required by default: the playbook fails without a repository and password. If backups are handled elsewhere, `restic_enabled: false` is the explicit opt-out; it removes the local backup configuration, credentials, timers and metrics, and leaves any repository untouched.
 
-**Backed up:** `/var/vmail`, copies of the mail and Roundcube databases, the mail_crypt keys, DKIM keys, Radicale data, `/etc/letsencrypt` and the postsrsd secret.
+**Backed up:** `/var/vmail`, a copy of the mail database, the mail_crypt keys, DKIM keys, `/etc/letsencrypt` and the postsrsd secret. The Roundcube database is included while Roundcube is active, and Radicale data while Radicale is active.
 
 **Not backed up:** the search index, which Dovecot rebuilds, and Rspamd's Bayes data, which is relearned.
 

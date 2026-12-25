@@ -12,7 +12,7 @@ import xml.dom.minidom
 
 import pytest
 
-from conftest import apple_profile, mail_client, run_playbook, skip_without_roundcube
+from conftest import apple_profile, mail_client, run_playbook, skip_without_radicale, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -231,7 +231,8 @@ def test_webmail_login_on_the_second_domain(client, ctx, sovtest_vars):
     assert not client("web-login", ctx["ip"], ctx["web"], ctx["alice2"], ALICE)["ok"]
 
 
-def test_calendars_are_separate_per_domain(client, ctx):
+def test_calendars_are_separate_per_domain(client, ctx, sovtest_vars):
+    skip_without_radicale(sovtest_vars)
     def propfind(path, user, password):
         return client("dav", ctx["ip"], ctx["dav"], "PROPFIND", path, user, password)["status"]
 

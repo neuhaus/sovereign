@@ -8,7 +8,7 @@ import pathlib
 
 import pytest
 
-from conftest import run_playbook
+from conftest import run_playbook, skip_without_restic
 
 testinfra_hosts = ["mail"]
 
@@ -20,6 +20,11 @@ OPTIONS = (
 )
 LISTEN = "127.0.0.1:8000"
 REPOSITORY = "/var/lib/sovtest-rest/trigger"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def needs_restic(sovtest_vars):
+    skip_without_restic(sovtest_vars)
 
 
 @pytest.fixture(scope="module")

@@ -1,0 +1,33 @@
+---
+# Calendars and address books are optional. Remove the service and its
+# integration, but keep /var/lib/radicale/collections: it is user data.
+
+- name: Stop and disable Radicale
+  ansible.builtin.command:
+    argv: [systemctl, disable, --now, radicale]
+  register: radicale_disable_service
+  changed_when: radicale_disable_service.rc == 0
+  failed_when: false
+
+- name: Remove Radicale packages
+  ansible.builtin.apt:
+    name: radicale
+    state: absent
+    purge: true
+    autoremove: true
+
+- name: Remove Radicale's configuration and integration
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ radicale_config_file }}"
+    - "{{ radicale_rights_file }}"
+    - /usr/lib/python3/dist-packages/sovereign_radicale_auth.py
+    - /etc/systemd/system/radicale.service.d
+    - /etc/nginx/sites-enabled/sovereign-radicale.conf
+    - /etc/nginx/sites-available/sovereign-radicale.conf
+    - "{{ nftables_output_rules_dir | default('/etc/nftables.d/sovereign-output') }}/radicale.nft"
+  notify:
+    - Nftables configuration changed
+    - Reload systemd after removing Radicale

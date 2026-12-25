@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import mail_client
+from conftest import mail_client, without_nginx
 
 testinfra_hosts = ["mail"]
 
@@ -295,7 +295,11 @@ EXTERNAL_TCP = {
 EXTERNAL_UDP_ALLOWED = {68: {"systemd-network"}, 546: {"systemd-network"}}
 
 
-def test_external_listeners_are_exactly_the_documented_ones(host):
+def test_external_listeners_are_exactly_the_documented_ones(host, sovtest_vars):
+    expected_tcp = dict(EXTERNAL_TCP)
+    if without_nginx(sovtest_vars):
+        expected_tcp.pop(80)
+        expected_tcp.pop(443)
     loopback = ("127.", "[::1]", "[::ffff:127.")
     tcp, udp = {}, {}
     for line in host.check_output("ss --listening --numeric --tcp --udp --processes").splitlines()[1:]:
@@ -306,6 +310,6 @@ def test_external_listeners_are_exactly_the_documented_ones(host):
         port = int(address.rsplit(":", 1)[1])
         process = fields[6].split('"')[1] if len(fields) > 6 and '"' in fields[6] else "?"
         (tcp if fields[0] == "tcp" else udp).setdefault(port, set()).add(process)
-    assert set(tcp) == set(EXTERNAL_TCP), tcp
-    assert all(names <= EXTERNAL_TCP[port] for port, names in tcp.items()), tcp
+    assert set(tcp) == set(expected_tcp), tcp
+    assert all(names <= expected_tcp[port] for port, names in tcp.items()), tcp
     assert all(port in EXTERNAL_UDP_ALLOWED and names <= EXTERNAL_UDP_ALLOWED[port] for port, names in udp.items()), udp

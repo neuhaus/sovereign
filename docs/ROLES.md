@@ -58,6 +58,8 @@ Unbound always recurses by itself; there is no forwarder setting. A network that
 
 Only Sovereign's own table is replaced on reload, not the whole ruleset, because `flush ruleset` would also remove fail2ban's table and with it all bans. Exporter ports open only for `monitoring_sources`; with an empty list no rule is rendered at all.
 
+With `nginx_enabled: false`, port 443 stays closed. Port 80 remains open for certbot's standalone HTTP-01 challenge and its renewals.
+
 **Who may reach a loopback port:** roles add rules to the output chain (`/etc/nftables.d/sovereign-output/*.nft`, with numeric user IDs, because nftables resolves names only when it loads the rules, before later roles create their users). Radicale's port is only for nginx: fail2ban trusts the address nginx puts in `X-Forwarded-For`, which another local process could otherwise fake to get innocent addresses banned. Rspamd's controller, which trusts local connections without a password, is only for the spam training scripts (`vmail`), Rspamd itself and the admin user (`dovecot_rspamd_controller_users`); otherwise any local process, a taken-over Roundcube for instance, could train the spam filter.
 
 The open ports are listed in the [README](../README.md#network-ports).
@@ -66,7 +68,7 @@ The open ports are listed in the [README](../README.md#network-ports).
 
 Reads from journald, because Debian 13 has no syslog files to tail. Bans go into nftables. The sshd filter also counts OpenSSH's own penalty drops: since OpenSSH 10.1, sshd throttles a source itself and logs something else than a failed login.
 
-Web logins reach Dovecot from loopback, where the dovecot jail cannot ban anyone. So basic auth, Roundcube and Radicale have jails of their own, which read the real client address from those services' logs. The Radicale filter trusts `X-Forwarded-For` because nginx always overwrites that header. fail2ban's journal backend prefixes each line with `host unit[pid]:`, which filters must allow for. Debian's dovecot filter only knows Dovecot 2.3's wording for failed logins; `dovecot.local` adds 2.4's ("Login aborted: … (auth failed …)"), without which the dovecot jail never saw a failure.
+Web logins reach Dovecot from loopback, where the dovecot jail cannot ban anyone. So basic auth, Roundcube and Radicale have jails of their own, which read the real client address from those services' logs. The webmail jails are omitted when Roundcube is inactive (disabled or without nginx), and the Radicale jail when Radicale is inactive. The Radicale filter trusts `X-Forwarded-For` because nginx always overwrites that header. fail2ban's journal backend prefixes each line with `host unit[pid]:`, which filters must allow for. Debian's dovecot filter only knows Dovecot 2.3's wording for failed logins; `dovecot.local` adds 2.4's ("Login aborted: … (auth failed …)"), without which the dovecot jail never saw a failure.
 
 **One failure is enough** where clients use stored passwords or keys: IMAP and ManageSieve, SMTP AUTH (`postfix-sasl`), CalDAV/CardDAV and SSH. The webmail and its basic auth, where people type passwords, allow three; other SMTP rejections, which other mail servers cause too (a mistyped address), five. The first ban lasts 10 minutes, every further ban of the same address in any jail doubles it, up to a day (`fail2ban_bantime`, `fail2ban_bantime_max`). The price: after a password change, every device still using the old one gets its network banned, for longer with every retry, and one device behind a shared address (an office, mobile carrier NAT) locks out everyone behind it. The cap of a day bounds that.
 
@@ -75,6 +77,8 @@ Web logins reach Dovecot from loopback, where the dovecot jail cannot ban anyone
 ## nginx
 
 Only the shared parts: port 80 for ACME challenges and redirects, and a TLS snippet with the same policy as Postfix and Dovecot. Roles that need a site add it themselves and notify this role's handler.
+
+`nginx_enabled: false` removes the web server entirely: it stops and disables nginx, purges the package and removes its configuration, logs, webroots and sandbox drop-in. Because the sites depend on it, this also removes Roundcube, Radicale's web integration, autoconfiguration and the public MTA-STS policy; outbound MTA-STS/DANE enforcement keeps running. Certbot then binds port 80 itself for HTTP-01 (`standalone`) and port 443 stays closed. The web-facing tests skip when `nginx_enabled` is false.
 
 Runs in a systemd sandbox (`nginx.service.d/sovereign-hardening.conf`): the master keeps only the capabilities for ports 80 and 443, starting and signalling its workers, its temp directories and reopening the logs; no new privileges, no writable executable memory, a system call filter. Under `/var` it sees only the webroots (read-only), its logs and temp files, so mail, the mail database, calendars and Roundcube's sessions don't exist for it; in `/etc` other services' secrets are hidden (`nginx_inaccessible_paths`). It keeps `/etc/letsencrypt`: the workers are forked from the master and can't get a narrower view, so the TLS keys stay readable to them. A reload keeps the old mount namespace, so sandbox changes, and the Roundcube install that adds `/var/lib/roundcube`, restart nginx.
 
@@ -88,7 +92,7 @@ The key is ECDSA on P-384 (`certbot_elliptic_curve`, or `secp521r1`); 256-bit cu
 
 The deploy hook reloads the services that use the certificate. It fails if a reload fails, so certbot reports it, and only then writes `/run/sovereign/certbot-deployed`: a new certificate on disk and services actually using it are different things.
 
-One certificate covers all names and all domains. That is simple and needs no per-domain configuration in Postfix and Dovecot, but its public name list shows which domains share a server. **Challenge:** HTTP-01 through nginx by default, which needs the names to point to the server. `certbot_challenge: dns` uses DNS-01 instead, answered by the server itself: Debian's `certbot-dns-standalone` runs a DNS responder for the duration of the request, reached through a delegated subdomain and one CNAME per name (README). That covers a move, where the names still point to the old server when the new one is set up, whatever software the old one runs. No DNS provider credentials end up on the server, unlike the provider plugins, which need a key that can change the whole zone. The responder binds the server's own addresses (`certbot_dns_address`, `certbot_dns_ipv6_address`), since Unbound holds port 53 on loopback, and certbot's pre and post hooks add port 53 to an nftables set and empty it again, so it is closed between runs. The responder answers every TXT query with all pending tokens, which is harmless for the few seconds it runs. Changing the method reissues the certificate with the same key, because certbot saves the method for the renewals only when it issues one.
+One certificate covers all names and all domains. That is simple and needs no per-domain configuration in Postfix and Dovecot, but its public name list shows which domains share a server. **Challenge:** HTTP-01 through nginx by default, which needs the names to point to the server. With `nginx_enabled: false`, HTTP-01 uses certbot's `standalone` authenticator instead: certbot binds port 80 itself while it requests or renews the certificate. `certbot_challenge: dns` uses DNS-01 instead, answered by the server itself: Debian's `certbot-dns-standalone` runs a DNS responder for the duration of the request, reached through a delegated subdomain and one CNAME per name (README). That covers a move, where the names still point to the old server when the new one is set up, whatever software the old one runs. No DNS provider credentials end up on the server, unlike the provider plugins, which need a key that can change the whole zone. The responder binds the server's own addresses (`certbot_dns_address`, `certbot_dns_ipv6_address`), since Unbound holds port 53 on loopback, and certbot's pre and post hooks add port 53 to an nftables set and empty it again, so it is closed between runs. The responder answers every TXT query with all pending tokens, which is harmless for the few seconds it runs. Changing the method reissues the certificate with the same key, because certbot saves the method for the renewals only when it issues one.
 
 **The TLSA check** (`sovereign-dane-check`) runs daily and from the deploy hook after each new certificate. For every MX of the mail domains that the certificate covers, it looks up `_25._tcp.<mx>` TLSA through Unbound and compares the records with the certificate (usage 3) and its chain (usage 2). A validated record set that doesn't match means senders using DANE defer every mail to this server, while the server itself sees nothing; so the first mismatch mails `root` (the postmaster) with the hash to publish, once until it is fixed, and sets `sovereign_dane_tlsa_state{state="mismatch"}`. Records without DNSSEC (`insecure`), none at all (`absent`) and DNS errors are only exported. If the certificate comes before Postfix on a first run, the mail waits for the next run.
 
@@ -110,17 +114,19 @@ Users change their password in Roundcube, so the role cannot simply compare hash
 
 **Password changes go through a small service,** `sovereign-passwd`, not through Roundcube. Roundcube's password plugin sends the user name, the current and the new password over a local socket only Roundcube's PHP user can open. The service, started by systemd per connection as `maildb-passwd` with no network and a read-only system, checks the current main password against the stored hash and updates only that row, and only if it is still the hash it checked. So a compromised Roundcube can change only passwords it already knows, instead of every account, forwarding and alias. App passwords don't count as the current password. It uses plain SQLite with the rollback journal; Roundcube's database layer would have switched the file to WAL.
 
+The password service is installed only while Roundcube is active. With `roundcube_enabled: false` (or without nginx) its socket, units, program and client group are removed; the mail database and its writer remain.
+
 Schema changes need a Dovecot restart: Dovecot 2.4.1 fails the first query after one on its open connection.
 
 ## mta_sts
 
-Inbound, it serves the policy for each domain. The `_mta-sts` id is derived from the policy's content, so it changes exactly when the policy does.
+Inbound, it serves the policy for each domain while nginx is enabled. The `_mta-sts` id is derived from the policy's content, so it changes exactly when the policy does. With `nginx_enabled: false`, the public policy and id are removed; outbound enforcement below still runs.
 
 Outbound, `postfix-mta-sts-resolver` alone is not enough, because it answers any domain with a policy with `secure`, which overrides Postfix's DANE verification, against RFC 8461. So a small socketmap (`sovereign-tls-policy`) sits in front. An authenticated MX set where every host has an authenticated TLSA record Postfix can use: no entry, so Postfix verifies DANE. Otherwise, including mixed MX sets: the resolver's answer. In a mixed set Postfix's DANE level would fall back to unauthenticated TLS for the hosts without TLSA, so the domain's MTA-STS policy, where it has one, is the stronger protection; the DANE hosts are then checked against the policy's names instead. More than 10 MX hosts count as mixed. DNS failures or a resolver that is down: a temporary error, so mail is deferred instead of being sent with weaker protection.
 
 ## autoconfig
 
-Like the MTA-STS site, it sends a strict `Content-Security-Policy` (`default-src 'none'`, from the nginx role's `sovereign-static-headers.conf`): it serves only text and XML.
+This role follows `nginx_enabled`: disabling nginx also removes the generated autoconfiguration files and the profile signing deploy hook. Like the MTA-STS site, it sends a strict `Content-Security-Policy` (`default-src 'none'`, from the nginx role's `sovereign-static-headers.conf`): it serves only text and XML.
 
 Static files for Thunderbird's autoconfig and Outlook's autodiscover. Outlook POSTs its request, and nginx refuses POST to static files, so `error_page 405 =200` answers it with the static XML. Generating replies per user would need a script for no real gain.
 
@@ -206,6 +212,8 @@ The metrics port (9900) listens only on loopback without `monitoring_sources`, a
 
 Behind nginx, on its own host name, because it stores data users upload, and that should not share an origin with the webmail.
 
+`radicale_enabled: false` removes the Radicale package, service and integration, including its nginx site, nftables output rule and fail2ban jail. `/var/lib/radicale/collections` is kept: calendars and address books are user data. Radicale is also inactive when `nginx_enabled: false`, because it is served only through nginx.
+
 Debian's unit already sandboxes Radicale (own user, read-only system, no new privileges); a drop-in adds the rest: no capabilities, no writable executable memory, a system call filter, no view of other processes, and under `/var` only its own data (an allowlist); in `/etc` other services' secrets are hidden, the TLS keys too, since it speaks plain HTTP to nginx. **It can't connect anywhere but loopback** (`IPAddressDeny=any`, `IPAddressAllow=localhost`): a taken-over Radicale can't send data out or attack other servers. Only nginx (and root) may connect to its port, see nftables. What no sandbox changes: all calendars and address books belong to the `radicale` user.
 
 Its web interface is off, and nginx answers `GET` on `/` and `/.web` with 404: it would be a login form on a public name without the webmail's basic auth in front, for what clients do anyway (creating and deleting collections), and the redirect and placeholder page would name the server software. Calendars and address books are used through CalDAV/CardDAV clients.
@@ -215,6 +223,8 @@ It has its own small authentication plugin. Both Radicale's built-in `dovecot` t
 Shared collections are created by Ansible and access follows the inventory. Removing one revokes access but keeps the data, since it is user data.
 
 ## roundcube
+
+Webmail is optional: `roundcube_enabled: false` stops and disables PHP-FPM, purges the Roundcube and PHP-FPM packages, removes Roundcube's database, user, temp directory, password driver, nginx site, basic-auth file and the password service, and deletes its fail2ban jails. It is also inactive when `nginx_enabled: false`. The tests that use Roundcube skip on either flag; the rest of the suite still runs.
 
 **Roundcube is not trusted.** Mandatory basic auth covers the whole site, so nothing reaches its PHP code without it, and those credentials are not passed to PHP. Nginx runs only the front controller and serves only static files of listed types. Only SHA-512 crypt hashes are accepted for basic auth, because nginx checks them in its event loop on every request, including each static file, and a slow hash would stall it.
 
@@ -238,7 +248,9 @@ Two phases per mailbox, because no single dsync mode does both jobs over imapc. 
 
 ## restic
 
-Required by default, so that no server runs without backups by accident. SQLite databases are copied with `.backup` first, because the live files may change while restic reads them. Each copy is checked with `PRAGMA quick_check` before it replaces the previous one; a damaged one is dropped, so the last good copy stays in the backups, the run fails and the postmaster gets a mail. The certificate's key is included because DANE depends on it. The search index is left out: Dovecot rebuilds it, and it holds terms in plaintext.
+Required by default, so that no server runs without backups by accident. `restic_enabled: false` is the explicit statement that backups happen elsewhere: the role stops and removes the local backup jobs, scripts, trigger account, metrics, staging copies, credentials and the restic package. It never deletes a repository. A disabled local backup has no success metric; the backup alerts then apply only on servers that enable restic.
+
+SQLite databases are copied with `.backup` first, because the live files may change while restic reads them. Each copy is checked with `PRAGMA quick_check` before it replaces the previous one; a damaged one is dropped, so the last good copy stays in the backups, the run fails and the postmaster gets a mail. The certificate's key is included because DANE depends on it. The search index is left out: Dovecot rebuilds it, and it holds terms in plaintext. The Roundcube database is included only while Roundcube is active, and Radicale's collections only while Radicale is active.
 
 The repository is only created when restic reports there is none (exit code 10), never on a network or password error. Only exit code 0 counts as success. Exit code 3 means some files could not be read and the snapshot is incomplete; on a live Maildir the usual cause is a message renamed by a flag change, so the backup runs once more, and fails if that doesn't complete either. Metrics record the last attempt and its exit code separately from the last success, and a weekly `restic check` has its own.
 

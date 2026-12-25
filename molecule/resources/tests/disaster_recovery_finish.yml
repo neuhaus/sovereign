@@ -11,8 +11,12 @@
         - {owner: "vmail:vmail", path: /var/vmail}
         - {owner: "radicale:radicale", path: /var/lib/radicale/collections}
       changed_when: true
+      when: >-
+        item.owner == 'vmail:vmail'
+        or ((radicale_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool))
 
-    # Debian's package created an empty database during site.yml.
+    # When webmail is enabled, Debian's package created an empty database
+    # during site.yml; replace it with the restored one.
     - name: Put the Roundcube database in place
       ansible.builtin.copy:
         src: /var/backups/sovereign/roundcube.sqlite
@@ -21,4 +25,6 @@
         owner: www-data
         group: www-data
         mode: "0660"
-      when: not (sovtest_without_roundcube | default(false))
+      when: >-
+        (roundcube_enabled | default(true) | bool)
+        and (nginx_enabled | default(true) | bool)

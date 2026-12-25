@@ -10,7 +10,7 @@ The current state of the rebuild, decisions that go beyond the modernization pla
 
 ## Development environment
 
-Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it).
+Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it). Scenarios: `trixie` (all features), `testing` (the same on Debian Testing) and `minimal` (Debian 13 with `nginx_enabled`, `roundcube_enabled`, `radicale_enabled` and `restic_enabled` all `false`).
 
 ```sh
 # The exact versions CI uses (Python 3.14):
@@ -23,6 +23,7 @@ molecule list   # loads all scenarios, catches errors in molecule.yml
 
 molecule test --scenario-name trixie
 molecule test --scenario-name testing
+molecule test --scenario-name minimal
 ```
 
 Your user needs access to incus (membership in `incus-admin`). During development, `molecule converge` and `molecule verify` keep the containers running between iterations; `molecule destroy` removes them.
@@ -119,7 +120,7 @@ Consider the following checklist when reviewing a module's design.
 
 ## Submitting pull requests
 
-Verify that your changes pass `yamllint --strict .`, `ansible-lint` and both Molecule scenarios before submitting a pull request.
+Verify that your changes pass `yamllint --strict .`, `ansible-lint` and all Molecule scenarios before submitting a pull request.
 
 Use good commit practices to document your changes. Don't assume the developer reviewing your commits has access to GitHub. The developer could be a future maintainer in a different environment. Similarly, as you address feedback on the pull request, do not assume the reviewer has access to GitHub.
 

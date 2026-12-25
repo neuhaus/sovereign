@@ -13,6 +13,11 @@
 restic_repository: ""
 restic_password: ""
 
+# Set restic_enabled: false only when backups happen elsewhere: the role then
+# removes its local scripts, credentials, timers and metrics, and leaves every
+# repository untouched.
+restic_enabled: true
+
 # Further environment for the repository backend, e.g. its credentials:
 #
 #   restic_environment:
@@ -65,23 +70,25 @@ restic_check_on_calendar: "{{ '' if restic_trigger_keys else 'Sat *-*-* 05:00:00
 # SQLite databases are copied consistently into this directory, which is backed
 # up, because the live files may change while restic reads them.
 restic_staging_dir: /var/backups/sovereign
-restic_databases:
-  - {name: mail.sqlite, path: "{{ maildb_path | default('/var/lib/sovereign/maildb/mail.sqlite') }}"}
-  - {name: roundcube.sqlite, path: /var/lib/dbconfig-common/sqlite3/roundcube/roundcube}
+# Roundcube's database exists only when both its role and nginx are enabled.
+restic_databases: >-
+  {{ [{'name': 'mail.sqlite', 'path': maildb_path | default('/var/lib/sovereign/maildb/mail.sqlite')}]
+     + ([{'name': 'roundcube.sqlite', 'path': '/var/lib/dbconfig-common/sqlite3/roundcube/roundcube'}]
+        if (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool) else []) }}
 
 # Everything that cannot be recreated. The certificate's key is here because
 # the DANE TLSA records depend on it; the postsrsd secret because bounces to
 # forwarded mail need it. Rspamd's Bayes data in Redis can be relearned.
-restic_paths:
-  - "{{ restic_staging_dir }}"
-  - "{{ dovecot_vmail_dir | default('/var/vmail') }}"
-  - "{{ dovecot_mail_crypt_dir | default('/etc/dovecot/mail-crypt') }}"
-  - /var/lib/rspamd/dkim
-  - "{{ radicale_storage_dir | default('/var/lib/radicale/collections') }}"
-  - /etc/letsencrypt
-  - /etc/postsrsd.secret
-  # AIDE's database: its history can't be rewritten on the server alone.
-  - /var/lib/aide
+# Radicale's data directory exists only when Radicale is enabled (and nginx,
+# which serves it). Other roles' directories are always present.
+restic_paths: >-
+  {{ [restic_staging_dir,
+      dovecot_vmail_dir | default('/var/vmail'),
+      dovecot_mail_crypt_dir | default('/etc/dovecot/mail-crypt'),
+      '/var/lib/rspamd/dkim']
+     + ([radicale_storage_dir | default('/var/lib/radicale/collections')]
+        if (radicale_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool) else [])
+     + ['/etc/letsencrypt', '/etc/postsrsd.secret', '/var/lib/aide'] }}
 
 # Not needed: Dovecot rebuilds the full-text index, which also holds search
 # terms in plaintext.
@@ -112,4 +119,6 @@ restic_check_job:
   command: /usr/local/sbin/sovereign-backup check
   on_calendar: "{{ restic_check_on_calendar }}"
   randomized_delay: 30m
-restic_timer_jobs: "{{ [restic_backup_job, restic_check_job] + ([restic_prune_job] if restic_prune_enabled else []) }}"
+restic_timer_jobs: >-
+  {{ [] if not (restic_enabled | bool) else
+     [restic_backup_job, restic_check_job] + ([restic_prune_job] if restic_prune_enabled else []) }}

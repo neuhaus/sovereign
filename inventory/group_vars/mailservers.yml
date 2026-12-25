@@ -45,8 +45,17 @@ mail_aliases:
   - source: abuse@example.org
     destinations: [alice@example.org]
 
+# --- Optional roles -------------------------------------------------------------
+# Enabled by default. Set one to false to remove that role and what depends on it.
+# nginx_enabled: false         # no web server; also removes webmail, Radicale,
+#                              # autoconfig and inbound MTA-STS; certbot uses standalone HTTP-01
+# roundcube_enabled: false     # no webmail, PHP-FPM or password service
+# radicale_enabled: false      # no CalDAV/CardDAV service (keeps calendar data)
+# restic_enabled: false        # ONLY if backups happen elsewhere; removes local backup config and credentials
+
 # --- Webmail --------------------------------------------------------------------
-# Basic auth in front of Roundcube, required. Generate with: tools/hash-password webmail
+# Basic auth in front of Roundcube, required while roundcube_enabled is true.
+# Generate with: tools/hash-password webmail
 roundcube_basic_auth_users:
   - name: family              # EXAMPLE
     password: "CHANGE_ME"
@@ -58,7 +67,7 @@ roundcube_basic_auth_users:
 #     display_name: Family
 #     users: [alice@example.org, bob@example.org]
 
-# --- Backups, required ----------------------------------------------------------
+# --- Backups, required unless restic_enabled is false ---------------------------
 restic_repository: "CHANGE_ME"   # e.g. s3:https://s3.example.net/bucket/mail
 restic_password: "{{ vault_restic_password }}"
 # restic_environment:
