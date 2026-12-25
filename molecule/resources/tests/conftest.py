@@ -113,8 +113,7 @@ def skip_without_restic(sovtest_vars):
 
 
 def without_roundcube(sovtest_vars):
-    """Roundcube is inactive when disabled itself or when nginx is disabled."""
-    return not (role_enabled(sovtest_vars, "roundcube") and role_enabled(sovtest_vars, "nginx"))
+    return not role_enabled(sovtest_vars, "roundcube")
 
 
 def skip_without_roundcube(sovtest_vars):
@@ -123,8 +122,7 @@ def skip_without_roundcube(sovtest_vars):
 
 
 def without_radicale(sovtest_vars):
-    """Radicale is inactive when disabled itself or when nginx is disabled."""
-    return not (role_enabled(sovtest_vars, "radicale") and role_enabled(sovtest_vars, "nginx"))
+    return not role_enabled(sovtest_vars, "radicale")
 
 
 def skip_without_radicale(sovtest_vars):
@@ -133,7 +131,8 @@ def skip_without_radicale(sovtest_vars):
 
 
 def without_nginx(sovtest_vars):
-    return not role_enabled(sovtest_vars, "nginx")
+    """nginx is a required role; its web features are always installed."""
+    return False
 
 
 @pytest.fixture(scope="module")

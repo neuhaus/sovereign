@@ -29,5 +29,6 @@
     - /etc/nginx/sites-available/sovereign-radicale.conf
     - "{{ nftables_output_rules_dir | default('/etc/nftables.d/sovereign-output') }}/radicale.nft"
   notify:
+    - Nginx configuration changed
     - Nftables configuration changed
     - Reload systemd after removing Radicale

@@ -1,9 +1,8 @@
 ---
 # CalDAV/CardDAV is optional. Set radicale_enabled: false to remove its
-# service and integration while keeping the calendar data. It needs nginx;
-# disabling nginx also removes Radicale.
+# service and integration while keeping the calendar data.
 radicale_enabled: true
-radicale_active: "{{ (radicale_enabled | bool) and (nginx_enabled | default(true) | bool) }}"
+radicale_active: "{{ radicale_enabled | bool }}"
 
 # CalDAV/CardDAV host name, behind nginx. Publish it in DNS and add it to
 # certbot_domains. A name of its own keeps the data users upload off the origin

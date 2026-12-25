@@ -10,7 +10,7 @@ The current state of the rebuild, decisions that go beyond the modernization pla
 
 ## Development environment
 
-Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it). Scenarios: `trixie` (all features), `testing` (the same on Debian Testing) and `minimal` (Debian 13 with `nginx_enabled`, `roundcube_enabled`, `radicale_enabled` and `restic_enabled` all `false`).
+Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it). Scenarios: `trixie` (all features), `testing` (the same on Debian Testing) and `minimal` (Debian 13 with `roundcube_enabled`, `radicale_enabled` and `restic_enabled` all `false`).
 
 ```sh
 # The exact versions CI uses (Python 3.14):

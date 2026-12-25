@@ -76,6 +76,7 @@ For the mail domain `example.org` and mail host `mail.example.org`:
 | `_mta-sts.example.org` | TXT | `v=STSv1; id=<id>`, id from `/var/lib/sovereign/mta-sts-id` | after the first run |
 | `_smtp._tls.example.org` | TXT | `v=TLSRPTv1; rua=mailto:postmaster@example.org` | any time |
 | `_25._tcp.mail.example.org` | TLSA | `3 1 1 <hash>`, see below; needs a DNSSEC-signed zone | after the first run |
+| `_security.example.org` | TXT | optional security contacts and policy, with a required expiry; see [DNS Security TXT](#dns-security-txt-optional) | any time |
 
 One server can host several mail domains. Each additional one needs its own MX, SPF, DMARC, DKIM, `_mta-sts`, `mta-sts`, `autoconfig` and `autodiscover` records, and those names in `certbot_domains`. See [Multiple domains](docs/ADMINISTRATION.md#multiple-domains), also for what the domains share.
 
@@ -87,6 +88,17 @@ The TLSA hash covers the certificate's public key, which stays the same across r
       | openssl pkey -pubin -outform DER | sha256sum
 
 The server checks the published record daily and after each new certificate, and mails the postmaster if it no longer matches. Rotating that key: [docs/ADMINISTRATION.md](docs/ADMINISTRATION.md#rotating-the-certificate-key).
+
+### DNS Security TXT (optional)
+
+The draft [dnssecuritytxt standard](https://github.com/disclose/dnssecuritytxt) publishes security contacts in DNS at `_security.<domain>`, independently of the HTTPS `/.well-known/security.txt` (which is served only while nginx is enabled). Sovereign does not host authoritative DNS, so these records are not generated automatically. To support the draft, publish separate TXT records at `_security.<domain>` for every mail domain, for example:
+
+    _security.example.org. 3600 IN TXT "security_contact=mailto:postmaster@example.org"
+    _security.example.org. 3600 IN TXT "security_contact=https://example.org/report-security-issue"
+    _security.example.org. 3600 IN TXT "security_policy=https://example.org/security"
+    _security.example.org. 3600 IN TXT "security_expires=2027-12-01T00:00:00Z"
+
+Each line is a separate TXT record at the same owner name; do not join the fields into one string. At least one `security_contact` is required, and multiple contacts and policies are allowed. Contacts should use a `mailto:` or `https:` URI, policies must use `https:`, and every URI must be absolute with no `#` fragment. Publish exactly one `security_expires` value, as an RFC 3339 timestamp in UTC ending in `Z`, later than the publication time and preferably less than one year ahead (the example date is illustrative). The draft has no apex fallback: use `_security.<domain>` for each domain. Because the zone is managed outside Sovereign, remember to refresh the expiry before it lapses.
 
 ### Certificate before the DNS switch
 

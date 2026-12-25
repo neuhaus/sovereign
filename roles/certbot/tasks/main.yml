@@ -18,13 +18,13 @@
   ansible.builtin.assert:
     that:
       - certbot_challenge in ['http', 'dns']
-      - certbot_effective_challenge != 'dns' or certbot_dns_address | length > 0
+      - certbot_challenge == 'http' or certbot_dns_address | length > 0
     fail_msg: "certbot_challenge must be http or dns; dns needs certbot_dns_address."
     quiet: true
 
 - name: Install certbot
   ansible.builtin.apt:
-    name: "{{ ['certbot'] + (['python3-certbot-dns-standalone'] if certbot_effective_challenge == 'dns' else []) }}"
+    name: "{{ ['certbot'] + (['python3-certbot-dns-standalone'] if certbot_challenge == 'dns' else []) }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -128,22 +128,19 @@
 # them.
 - name: Request the certificate
   vars:
-    certbot_authenticator: >-
-      {{ {'http': 'webroot', 'dns': 'dns-standalone', 'standalone': 'standalone'}[certbot_effective_challenge] }}
+    certbot_authenticator: "{{ 'webroot' if certbot_challenge == 'http' else 'dns-standalone' }}"
     certbot_names_changed: >-
       {{ certbot_current_san.rc != 0
          or (certbot_current_san.stdout | regex_findall('DNS:([^,\s]+)') | sort) != (certbot_domains | sort) }}
     certbot_method_changed: "{{ certbot_current_san.rc == 0 and certbot_current_authenticator.stdout | trim != certbot_authenticator }}"
     certbot_method_args: >-
       {{ ['--webroot', '--webroot-path', certbot_webroot]
-         if certbot_effective_challenge == 'http' else
-         (['--standalone', '--preferred-challenges', 'http-01']
-          if certbot_effective_challenge == 'standalone' else
-          ['--authenticator', 'dns-standalone', '--preferred-challenges', 'dns',
-           '--dns-standalone-address', certbot_dns_address]
-          + (['--dns-standalone-ipv6-address', certbot_dns_ipv6_address] if certbot_dns_ipv6_address else [])
-          + ['--pre-hook', '/usr/local/sbin/sovereign-acme-dns-port open',
-             '--post-hook', '/usr/local/sbin/sovereign-acme-dns-port close']) }}
+         if certbot_challenge == 'http' else
+         ['--authenticator', 'dns-standalone', '--preferred-challenges', 'dns',
+          '--dns-standalone-address', certbot_dns_address]
+         + (['--dns-standalone-ipv6-address', certbot_dns_ipv6_address] if certbot_dns_ipv6_address else [])
+         + ['--pre-hook', '/usr/local/sbin/sovereign-acme-dns-port open',
+            '--post-hook', '/usr/local/sbin/sovereign-acme-dns-port close'] }}
   ansible.builtin.command:
     argv: >-
       {{ ['certbot', 'certonly', '--non-interactive', '--agree-tos',

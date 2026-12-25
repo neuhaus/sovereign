@@ -46,10 +46,8 @@ mail_aliases:
     destinations: [alice@example.org]
 
 # --- Optional roles -------------------------------------------------------------
-# Enabled by default. Set one to false to remove that role and what depends on it.
-# nginx_enabled: false         # no web server; also removes webmail, Radicale,
-#                              # autoconfig and inbound MTA-STS; certbot uses standalone HTTP-01
-# roundcube_enabled: false     # no webmail, PHP-FPM or password service
+# Enabled by default. Set one to false to omit that component.
+# roundcube_enabled: false     # no webmail, PHP/PHP-FPM or password service
 # radicale_enabled: false      # no CalDAV/CardDAV service (keeps calendar data)
 # restic_enabled: false        # ONLY if backups happen elsewhere; removes local backup config and credentials
 

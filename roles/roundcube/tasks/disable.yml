@@ -1,7 +1,7 @@
 ---
-# Webmail is optional. With roundcube_enabled: false (or without nginx) remove
-# the application, its PHP-FPM pool, site, database and user. The mail server,
-# mail database and calendars do not depend on any of it.
+# Webmail is optional. With roundcube_enabled: false remove the application,
+# its PHP-FPM pool, site, database and user. The mail server, mail database and
+# calendars do not depend on any of it.
 
 - name: Remove Roundcube packages
   ansible.builtin.apt:

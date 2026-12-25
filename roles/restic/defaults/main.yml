@@ -70,25 +70,24 @@ restic_check_on_calendar: "{{ '' if restic_trigger_keys else 'Sat *-*-* 05:00:00
 # SQLite databases are copied consistently into this directory, which is backed
 # up, because the live files may change while restic reads them.
 restic_staging_dir: /var/backups/sovereign
-# Roundcube's database exists only when both its role and nginx are enabled.
+# Roundcube's database exists only while Roundcube is active.
 restic_databases: >-
   {{ [{'name': 'mail.sqlite', 'path': maildb_path | default('/var/lib/sovereign/maildb/mail.sqlite')}]
      + ([{'name': 'roundcube.sqlite', 'path': '/var/lib/dbconfig-common/sqlite3/roundcube/roundcube'}]
-        if (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool) else []) }}
+        if (roundcube_enabled | default(true) | bool) else []) }}
 
 # Everything that cannot be recreated. The certificate's key is here because
 # the DANE TLSA records depend on it; the postsrsd secret because bounces to
 # forwarded mail need it. Rspamd's Bayes data in Redis can be relearned.
-# Radicale's data directory exists only when Radicale is enabled (and nginx,
-# which serves it). Other roles' directories are always present.
+# Radicale's data directory exists only while Radicale is enabled.
 restic_paths: >-
   {{ [restic_staging_dir,
       dovecot_vmail_dir | default('/var/vmail'),
       dovecot_mail_crypt_dir | default('/etc/dovecot/mail-crypt'),
-      '/var/lib/rspamd/dkim']
+      '/var/lib/rspamd/dkim',
+      '/etc/letsencrypt', '/etc/postsrsd.secret', '/var/lib/aide']
      + ([radicale_storage_dir | default('/var/lib/radicale/collections')]
-        if (radicale_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool) else [])
-     + ['/etc/letsencrypt', '/etc/postsrsd.secret', '/var/lib/aide'] }}
+        if (radicale_enabled | default(true) | bool) else []) }}
 
 # Not needed: Dovecot rebuilds the full-text index, which also holds search
 # terms in plaintext.

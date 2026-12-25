@@ -417,11 +417,29 @@ def test_password_service_needs_the_current_password(host, ctx, sovtest_vars):
 
 
 def test_password_service_only_for_roundcube(host, ctx, sovtest_vars):
-    skip_without_roundcube(sovtest_vars)
     socket = host.file("/run/sovereign-passwd.sock")
+    if without_roundcube(sovtest_vars):
+        assert not socket.exists
+        assert not host.file("/usr/local/lib/sovereign/sovereign-passwd").exists
+        assert not host.group("sovereign-passwd").exists
+        return
     assert socket.is_socket and (socket.user, socket.group, socket.mode) == ("root", "sovereign-passwd", 0o660)
     result = host.run("runuser -u www-data -- python3 -c %s %s %s %s", PASSWD_REQUEST, ctx["carol"], "x", "y" * 12)
     assert result.rc != 0 and "Permission denied" in result.stderr
+
+
+def test_no_php_installed_without_roundcube(host, sovtest_vars):
+    if not without_roundcube(sovtest_vars):
+        pytest.skip("Roundcube is enabled in this scenario")
+    # Roundcube is the only component that needs PHP. Disabling it must not
+    # leave a runtime, extensions, FPM pool or PHP user behind.
+    packages = host.check_output("dpkg-query -W -f '${db:Status-Abbrev} ${Package}\\n'").splitlines()
+    installed = [line.split()[1] for line in packages if line.startswith("ii ") and any(part in line.split()[1] for part in ("php", "roundcube"))]
+    assert installed == []
+    for path in ("/etc/php", "/usr/share/php", "/var/lib/php", "/run/php", "/etc/roundcube", "/usr/share/roundcube", "/var/lib/roundcube"):
+        assert not host.file(path).exists, path
+    assert not host.user("roundcube").exists
+    assert host.run("systemctl list-unit-files --no-legend 'php*-fpm*'").stdout.strip() == ""
 
 
 def test_maildb_does_not_see_changed_password_as_a_difference(host, sovtest_vars):

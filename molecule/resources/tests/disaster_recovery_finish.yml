@@ -11,9 +11,7 @@
         - {owner: "vmail:vmail", path: /var/vmail}
         - {owner: "radicale:radicale", path: /var/lib/radicale/collections}
       changed_when: true
-      when: >-
-        item.owner == 'vmail:vmail'
-        or ((radicale_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool))
+      when: item.owner == 'vmail:vmail' or (radicale_enabled | default(true) | bool)
 
     # When webmail is enabled, Debian's package created an empty database
     # during site.yml; replace it with the restored one.
@@ -25,6 +23,4 @@
         owner: www-data
         group: www-data
         mode: "0660"
-      when: >-
-        (roundcube_enabled | default(true) | bool)
-        and (nginx_enabled | default(true) | bool)
+      when: roundcube_enabled | default(true) | bool

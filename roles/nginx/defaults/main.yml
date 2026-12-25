@@ -1,9 +1,4 @@
 ---
-# Set nginx_enabled: false for a server without a web server. This also
-# disables the webmail, Radicale, autoconfiguration and the public MTA-STS
-# policy; certificate issuance switches to certbot's standalone HTTP-01 mode.
-nginx_enabled: true
-
 # Webroot for ACME HTTP-01 challenges (certbot role).
 nginx_acme_webroot: /var/www/acme
 
@@ -42,7 +37,7 @@ nginx_log_keep_days: 30
 nginx_wellknown_dir: /var/www/sovereign-wellknown
 nginx_security_contact: "mailto:postmaster@{{ (mail_domains | default([certbot_domains[0]]))[0] }}"
 nginx_security_languages: en
-# A disabled or absent Roundcube also means no HTTPS site on its host name.
+# Without Roundcube there is no HTTPS site on its host name.
 nginx_security_hosts: >-
   {{ certbot_domains
      if (roundcube_active | default(true) | bool)

@@ -1,6 +1,7 @@
 ---
-# Debian 13 with the optional roles disabled: no web server, webmail, calendars
-# or local restic. Certbot uses standalone HTTP-01. Shared settings:
+# Debian 13 without webmail, calendars or local restic: no PHP/PHP-FPM, no
+# Radicale, and no backup timers or credentials. nginx and HTTPS remain.
+# Shared settings:
 # .config/molecule/config.yml
 provisioner:
   name: ansible
@@ -8,7 +9,6 @@ provisioner:
     group_vars:
       all:
         sovtest_target: trixie
-        nginx_enabled: false
         roundcube_enabled: false
         radicale_enabled: false
         restic_enabled: false

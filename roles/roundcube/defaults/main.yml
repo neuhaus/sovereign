@@ -1,8 +1,7 @@
 ---
-# Webmail is optional: set roundcube_enabled: false for a mail server without
-# it. Roundcube needs nginx; disabling nginx also removes Roundcube.
+# Webmail is optional: set roundcube_enabled: false for a mail server without it.
 roundcube_enabled: true
-roundcube_active: "{{ (roundcube_enabled | bool) and (nginx_enabled | default(true) | bool) }}"
+roundcube_active: "{{ roundcube_enabled | bool }}"
 
 # Host name of the webmail; the mail host by default, which needs no extra DNS
 # record or certificate name. Add any other name to certbot_domains.

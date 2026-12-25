@@ -193,7 +193,7 @@
   ansible.builtin.group:
     name: "{{ maildb_passwd_clients_group }}"
     system: true
-  when: (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool)
+  when: roundcube_enabled | default(true) | bool
 
 - name: Create the program directory
   ansible.builtin.file:
@@ -202,7 +202,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool)
+  when: roundcube_enabled | default(true) | bool
 
 - name: Install the password service
   ansible.builtin.copy:
@@ -211,7 +211,7 @@
     owner: root
     group: root
     mode: "0755"
-  when: (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool)
+  when: roundcube_enabled | default(true) | bool
 
 - name: Install the password service's units
   ansible.builtin.template:
@@ -224,7 +224,7 @@
     - sovereign-passwd.socket
     - sovereign-passwd@.service
   notify: Restart the password service socket
-  when: (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool)
+  when: roundcube_enabled | default(true) | bool
 
 - name: Enable the password service socket
   ansible.builtin.systemd_service:
@@ -232,8 +232,8 @@
     state: started
     enabled: true
     daemon_reload: true
-  when: (roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool)
+  when: roundcube_enabled | default(true) | bool
 
 - name: Remove the password service when Roundcube is disabled
   ansible.builtin.include_tasks: disable_password_service.yml
-  when: not ((roundcube_enabled | default(true) | bool) and (nginx_enabled | default(true) | bool))
+  when: not (roundcube_enabled | default(true) | bool)
