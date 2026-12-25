@@ -21,13 +21,13 @@
     path: "{{ item }}"
     state: absent
   loop:
-    - "{{ radicale_config_file }}"
-    - "{{ radicale_rights_file }}"
+    - /etc/radicale
     - /usr/lib/python3/dist-packages/sovereign_radicale_auth.py
     - /etc/systemd/system/radicale.service.d
     - /etc/nginx/sites-enabled/sovereign-radicale.conf
     - /etc/nginx/sites-available/sovereign-radicale.conf
     - "{{ nftables_output_rules_dir | default('/etc/nftables.d/sovereign-output') }}/radicale.nft"
+    - /var/lib/radicale/collection
   notify:
     - Nginx configuration changed
     - Nftables configuration changed

@@ -214,7 +214,7 @@ The metrics port (9900) listens only on loopback without `monitoring_sources`, a
 
 Behind nginx, on its own host name, because it stores data users upload, and that should not share an origin with the webmail.
 
-`radicale_enabled: false` removes the Radicale package, service and integration, including its nginx site, nftables output rule and fail2ban jail. `/var/lib/radicale/collections` is kept: calendars and address books are user data.
+`radicale_enabled: false` removes the Radicale package, service and integration, including its configuration directory, authentication plugin, nginx site, nftables output rule and fail2ban jail and filter. `/var/lib/radicale/collections` is kept: calendars and address books are user data.
 
 Debian's unit already sandboxes Radicale (own user, read-only system, no new privileges); a drop-in adds the rest: no capabilities, no writable executable memory, a system call filter, no view of other processes, and under `/var` only its own data (an allowlist); in `/etc` other services' secrets are hidden, the TLS keys too, since it speaks plain HTTP to nginx. **It can't connect anywhere but loopback** (`IPAddressDeny=any`, `IPAddressAllow=localhost`): a taken-over Radicale can't send data out or attack other servers. Only nginx (and root) may connect to its port, see nftables. What no sandbox changes: all calendars and address books belong to the `radicale` user.
 

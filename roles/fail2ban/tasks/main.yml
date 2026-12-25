@@ -61,6 +61,14 @@
     owner: root
     group: root
     mode: "0644"
+  when: radicale_active | default(true) | bool
+  notify: Fail2ban configuration changed
+
+- name: Remove the Radicale filter when Radicale is disabled
+  ansible.builtin.file:
+    path: /etc/fail2ban/filter.d/radicale.conf
+    state: absent
+  when: not (radicale_active | default(true) | bool)
   notify: Fail2ban configuration changed
 
 - name: Create the fail2ban drop-in directory

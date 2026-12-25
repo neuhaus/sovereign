@@ -458,6 +458,25 @@ def dav(client, ctx, method, path, user="", password="", body=""):
     return client("dav", ctx["ip"], ctx["dav"], method, path, user, password, body)
 
 
+def test_radicale_cleaned_up_when_disabled(host, sovtest_vars):
+    if not without_radicale(sovtest_vars):
+        pytest.skip("Radicale is enabled in this scenario")
+    packages = host.check_output("dpkg-query -W -f '${db:Status-Abbrev} ${Package}\\n'").splitlines()
+    installed = [line.split()[1] for line in packages if line.startswith("ii ") and "radicale" in line.split()[1]]
+    assert installed == []
+    for path in (
+        "/etc/radicale",
+        "/usr/lib/python3/dist-packages/sovereign_radicale_auth.py",
+        "/etc/systemd/system/radicale.service.d",
+        "/etc/nginx/sites-enabled/sovereign-radicale.conf",
+        "/etc/nginx/sites-available/sovereign-radicale.conf",
+        "/etc/nftables.d/sovereign-output/radicale.nft",
+        "/etc/fail2ban/filter.d/radicale.conf",
+    ):
+        assert not host.file(path).exists, path
+    assert host.run("systemctl list-unit-files --no-legend 'radicale*'").stdout.strip() == ""
+
+
 def test_radicale_only_on_loopback(host, sovtest_vars):
     skip_without_radicale(sovtest_vars)
     assert host.service("radicale").is_running
