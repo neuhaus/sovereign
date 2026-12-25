@@ -8,6 +8,8 @@ A few rules apply throughout: Debian packages only, every handler checks the con
 
 Stops early on anything unsupported: an old ansible-core, or a system other than Debian 13 or Testing. It sets the `sovereign_debian_track` fact, which is the only place the release is determined. Testing is recognised by `/sid` in `/etc/debian_version`, which it shares with unstable, because Testing has no stable version number to test for.
 
+**Backports:** on Debian 13 it adds `trixie-backports` for two packages only. `openssh-server` needs at least 10.6p2 (see [openssh](#openssh)), and `postsrsd` needs the 2.x socketmap interface (see [postfix](#postfix)). Backports stay pinned below stable, so only roles that explicitly select the suite install from it. Testing uses its own packages instead. Unattended upgrades include updates for the installed backports packages, but Debian does not give backports the same security-support guarantee as stable; the support-status check excludes those packages for that reason.
+
 **Domain names in Unicode (IDN)** are converted here, once, to their ASCII form (A-label, IDNA2008): `grüße.example.org` becomes `xn--gre-6ka8l.example.org`. This applies to the domains in `mail_domains`, `certbot_domains`, mailbox and alias addresses and the members of shared collections; the later roles see only A-labels. The conversion runs on the server with Debian's `python3-idna`, because Python's built-in codec implements the older IDNA2003, which turns `ß` into `ss` and so gives a different domain (`xn--grsse-lva.example.org`). Names that IDNA2008 doesn't allow, upper case among them, stop the run. The role also passes on the other spellings of each domain (`sovereign_domain_spellings`, `sovereign_domain_unicode`) to maildb and rspamd. Variables given with `-e` rank above the converted values, so mail settings must not be passed that way.
 
 ## kernel
@@ -28,7 +30,7 @@ nginx logs to `/var/log/nginx/sovereign/` with its own rule (daily, 30 days, com
 
 **Ports:** the role doesn't set one. It records the ports sshd listens on (`sshd -T`, and `ssh.socket` where a cloud image starts sshd that way) for the firewall and fail2ban's `sshd` jail, so a server on another port stays reachable and its jail bans the right one. Ansible's own port is `ansible_port` in the inventory, which can differ, e.g. behind NAT.
 
-OpenSSH 10.6 or newer (`openssh_min_version`): on Debian 13 from `trixie-backports`, as Debian 13 itself ships 10.0. The role upgrades the openssh-server already installed and stops if the version is still lower afterwards.
+OpenSSH 10.6 or newer (`openssh_min_version`): on Debian 13 from `trixie-backports`, as Debian 13 itself ships 10.0. The newer release provides the post-quantum ML-DSA hybrid SSH host key (`ssh-mldsa44-ed25519`). The role upgrades the openssh-server already installed and stops if the version is still lower afterwards.
 
 Algorithms are OpenSSH's defaults, minus some MACs: HMAC-SHA-1 (BSI TR-02102-4 dropped it in 2020), UMAC-64 (a 64-bit tag is below BSI's 120-bit level) and every MAC without ETM. RSA keys need at least 3072 bits (`openssh_required_rsa_size`); the role stops first if the login user would be left without an accepted key. OpenSSH 10's defaults deviate from TR-02102-4 2026-01 on purpose: the post-quantum hybrid `mlkem768x25519` key exchange, ChaCha20-Poly1305, UMAC and Ed25519 keys aren't on BSI's list. Of BSI's planned hybrids, OpenSSH has `mlkem768nistp256` (not enabled by default, and on P-256) but not `mlkem1024nistp384`.
 
