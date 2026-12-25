@@ -309,11 +309,6 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 ## Testing
 
-- restic is back in Debian Testing: 0.20.0-1 migrated from unstable on
-  2026-12-24 (Debian Package Tracker migration notice #1842148). The `testing`
-  scenario installs the restic role and its timers again, and runs the backup,
-  trigger, append-only, disaster recovery, monitoring and load tests without
-  restic-specific exemptions.
 - CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix with
   Debian 13, Testing, the `minimal` scenario without webmail, calendars,
   local backups or ClamAV, and `remote-clamav` using another host for scanning).

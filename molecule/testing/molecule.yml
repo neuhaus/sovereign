@@ -7,8 +7,8 @@ provisioner:
     group_vars:
       all:
         sovtest_target: testing
-        # Debian Testing currently has no Roundcube packages (removed
-        # 2026-12-15; docs/STATUS.md). Remove this once they are back.
+        # Roundcube packages are absent from Debian Testing; docs/STATUS.md
+        # tracks the reason and when to remove this override.
         roundcube_enabled: false
         # Prefix for incus instance, profile and network names (max. 15 chars).
         sovtest_prefix: sov-testing
