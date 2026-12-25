@@ -319,7 +319,7 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   local backups or ClamAV, and `remote-clamav` using another host for scanning).
   Pushes and pull requests run only `minimal`; release-candidate tags and
   manual dispatches run all four scenarios. Manual dispatch can select x64
-  (`ubuntu-24.04`) or ARM64 (`ubuntu-24.04-arm`). The weekly run against
+  (`ubuntu-26.04`) or ARM64 (`ubuntu-26.04-arm`). The weekly run against
   Testing fires only from the default branch, `master`, which has no workflow
   yet: it hasn't run.
 - VM check by hand, not in CI: `mail` created with `incus init --vm` and 4 GiB

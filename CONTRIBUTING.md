@@ -29,7 +29,7 @@ molecule test --scenario-name remote-clamav
 
 Your user needs access to incus (membership in `incus-admin`). During development, `molecule converge` and `molecule verify` keep the containers running between iterations; `molecule destroy` removes them.
 
-CI runs the same steps on GitHub Actions (`.github/workflows/ci.yml`). Pushes and pull requests run lint and the `minimal` scenario. Release-candidate tags matching `v*-rc*`, and manual workflow dispatches, run all four scenarios; the weekly schedule runs `testing`. A manual dispatch defaults to x64 (`ubuntu-24.04`); choose `architecture: arm64` to run the full matrix on GitHub's hosted `ubuntu-24.04-arm` runner instead. When a Molecule run fails there, the job prints the failed units with their journals and the current fail2ban bans of every instance.
+CI runs the same steps on GitHub Actions (`.github/workflows/ci.yml`). Pushes and pull requests run lint and the `minimal` scenario. Release-candidate tags matching `v*-rc*`, and manual workflow dispatches, run all four scenarios; the weekly schedule runs `testing`. A manual dispatch defaults to x64 (`ubuntu-26.04`); choose `architecture: arm64` to run the full matrix on GitHub's hosted `ubuntu-26.04-arm` runner instead. When a Molecule run fails there, the job prints the failed units with their journals and the current fail2ban bans of every instance.
 
 Test accounts and their passwords are defined in `.config/molecule/config.yml`. Molecule expands environment variables in that file, so every dollar sign (for example in password hashes) must be written as `$$`.
 
