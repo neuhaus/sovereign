@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from conftest import mail_client, run_playbook, sandbox_props, without_restic
+from conftest import mail_client, run_playbook, sandbox_props
 
 testinfra_hosts = ["mail"]
 
@@ -138,7 +138,7 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
         assert inside.rc == 0 and inside.stdout.splitlines() in ([], ["0"]), (path, inside.stdout[:200], inside.stderr)
         checked.append(path)
     # The ones that matter most must exist here, or the test proves nothing.
-    must = {"/var/vmail", "/var/lib/radicale"} | (set() if without_restic(sovtest_vars) else {"/etc/restic", "/run/restic"})
+    must = {"/var/vmail", "/var/lib/radicale", "/etc/restic", "/run/restic"}
     must -= set(NEEDED.get(unit, []))
     assert must <= set(checked), checked
 

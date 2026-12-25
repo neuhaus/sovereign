@@ -138,12 +138,6 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 ## Open
 
-- **restic is not in Debian Testing:** 0.20.0-1 is blocked from migrating
-  by its build dependency golang-github-backblaze-blazer (checked
-  2026-12-11). Not installed from unstable. The Testing scenario leaves the restic role out
-  (`molecule/testing/molecule.yml`: `ANSIBLE_SKIP_TAGS`, `restic_timer_jobs`,
-  `sovtest_without_restic`) and skips the backup tests. Remove those settings
-  once `apt-cache policy restic` on Testing shows a candidate again.
 - **clamav role:** CI passes on both releases. On the pilot server AppArmor
   enforces both profiles with the local additions (reads from home
   directories refused, no DENIED entries otherwise), clamd runs with
@@ -293,6 +287,11 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 ## Testing
 
+- restic is back in Debian Testing: 0.20.0-1 migrated from unstable on
+  2026-12-24 (Debian Package Tracker migration notice #1842148). The `testing`
+  scenario installs the restic role and its timers again, and runs the backup,
+  trigger, append-only, disaster recovery, monitoring and load tests without
+  restic-specific exemptions.
 - CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix on
   Debian 13 and Testing) on every push to `trixie`. The weekly run against
   Testing fires only from the default branch, `master`, which has no
