@@ -11,6 +11,15 @@ on:
       - "v*-rc*"
   pull_request:
   workflow_dispatch:
+    inputs:
+      architecture:
+        description: "Runner architecture for the full matrix"
+        required: true
+        default: x64
+        type: choice
+        options:
+          - x64
+          - arm64
   # Weekly against Debian Testing, to catch upstream breakage early. GitHub runs
   # this on the default branch only, and disables it in public repositories
   # after 60 days without activity.
@@ -56,7 +65,8 @@ jobs:
 
   molecule:
     needs: lint
-    runs-on: ubuntu-24.04
+    # Manual dispatches can choose GitHub's hosted ARM64 runner.
+    runs-on: ${{ inputs.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
