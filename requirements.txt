@@ -1,5 +1,5 @@
-# Controller requirements for deploying Sovereign. The tested toolchain
-# requires Python 3.13 or newer; Debian 13 ships Python 3.13.
+# Requirements for the computer that runs Ansible to deploy Sovereign.
+# The tested toolchain requires Python 3.13 or newer; Debian 13 ships it.
 ansible-core>=2.15
 # Argon2id hashes for tools/hash-password.
 argon2-cffi

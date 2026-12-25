@@ -50,7 +50,7 @@ Make sure this key works: the playbook turns off SSH password logins for the who
     . .venv/bin/activate
     pip install -r requirements.txt
 
-The controller needs Python 3.13 or newer (Debian 13 provides it). On Ubuntu 24.04, whose system Python 3.12 is too old, create the virtual environment with a newer Python instead, for example `python3.14 -m venv .venv`.
+The computer you run Ansible from needs Python 3.13 or newer (Debian 13 provides it). On Ubuntu 24.04, whose system Python 3.12 is too old, create the virtual environment with a newer Python instead, for example `python3.14 -m venv .venv`.
 
 Set your server's address in `inventory/hosts` and your settings in `inventory/group_vars/mailservers.yml`. The comments there explain each one. Write the passwords in plain text, then let `tools/hash-password file <file>` replace them with hashes ([how](docs/ADMINISTRATION.md#password-hashes)). Keep the restic password in [Ansible Vault](https://docs.ansible.com/ansible/latest/vault_guide/index.html) and **a copy of it somewhere other than this server** ([docs/BACKUP.md](docs/BACKUP.md)).
 

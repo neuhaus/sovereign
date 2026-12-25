@@ -1,5 +1,5 @@
 ---
-# Fail early on unsupported controllers and targets, and expose the Debian
+# Fail early on unsupported Ansible versions and target systems, and expose the Debian
 # track as the global fact `sovereign_debian_track` ("trixie" or "testing").
 # Later roles use it to select apt suites and version-specific logic. On
 # Debian 13 it also adds trixie-backports, for the roles that install from it.
