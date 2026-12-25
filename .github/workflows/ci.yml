@@ -102,6 +102,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y incus
+          echo "Runner DNS configuration:"
+          cat /etc/resolv.conf
+          resolvectl status || true
           sudo incus admin init --auto
           sudo usermod -aG incus-admin "$USER"
           # Docker on the runner sets the FORWARD policy to DROP, which cuts

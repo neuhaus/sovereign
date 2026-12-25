@@ -102,6 +102,14 @@
             until getent hosts deb.debian.org >/dev/null; do
               if [ "$(date +%s)" -ge "$deadline" ]; then
                 echo "Timed out waiting for DNS for deb.debian.org" >&2;
+                echo "-- resolv.conf --" >&2;
+                cat /etc/resolv.conf >&2;
+                echo "-- addresses --" >&2;
+                ip -brief address >&2;
+                echo "-- routes --" >&2;
+                ip route >&2;
+                echo "-- lookup --" >&2;
+                getent ahostsv4 deb.debian.org || true;
                 exit 1;
               fi;
               sleep 2;
