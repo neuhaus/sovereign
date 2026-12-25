@@ -125,3 +125,21 @@
         group: root
         mode: "0644"
       when: unbound_dhclient_hooks.stat.isdir | default(false)
+
+    - name: Check for dhcpcd
+      ansible.builtin.stat:
+        path: /etc/dhcpcd.conf
+      register: unbound_dhcpcd_conf
+
+    # dhcpcd has no drop-in directory or hook override that disables its
+    # resolv.conf hook, so this is the one Debian conffile the role edits.
+    # unattended-upgrades keeps a changed conffile with --force-confold, and
+    # sovereign-integrity-check leaves conffiles to dpkg.
+    - name: Keep dhcpcd from rewriting /etc/resolv.conf
+      ansible.builtin.blockinfile:
+        path: /etc/dhcpcd.conf
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: Sovereign unbound"
+        block: |
+          # /etc/resolv.conf points at the local Unbound resolver.
+          nohook resolv.conf
+      when: unbound_dhcpcd_conf.stat.exists

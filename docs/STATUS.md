@@ -241,6 +241,22 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   password (check mode skips the comparison); an app password (and that it can't change the
   main one), a second domain, the migration guide. LUKS remote unlock
   can't be tested there (no encrypted disk).
+- **Encrypted hardware test (`hau`):** on 2026-12-22 a Supermicro server was
+  reinstalled with the manual rescue layout from
+  [DISK-ENCRYPTION.md](DISK-ENCRYPTION.md): Debian 13.8, LUKS2/AES-256-XTS
+  (512-bit key)/Argon2id, root and swap inside `cryptroot`, separate `/boot`
+  and ESP. Remote unlock via dropbear on port 2222 worked. The first
+  Sovereign run passed (`ok=369 changed=243 failed=0`). The install had
+  `dhcpcd-base`; after removing `isc-dhcp-client` and rebooting, `dhcpcd`
+  was running but the next run reported `changed=1`: `dhcpcd` had replaced
+  `/etc/resolv.conf` with the provider's DNS servers, since the unbound role
+  only protected `dhclient`. It now also puts a marked `nohook resolv.conf`
+  block into `/etc/dhcpcd.conf` when that file exists (and
+  `test_dhcpcd_leaves_resolv_conf_to_unbound` in `test_unbound.py`). The
+  following run made only that change (`changed=1`), and the next full run
+  reported `ok=308 changed=0 failed=0 skipped=40`. A first backup through
+  the reverse tunnel from a temporary append-only rest-server on the backup
+  host also passed, including `restic check` and the backup metrics.
 - **clamd on Testing in a VM:** with clamav 1.4.7 (Testing), kernel 7.3 and
   AppArmor 5, socket-activated clamd exits at once ("Not listening on any
   interfaces") and the converge hangs at the signature-age handler. Not

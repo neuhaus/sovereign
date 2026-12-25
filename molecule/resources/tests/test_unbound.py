@@ -62,6 +62,13 @@ def test_resolved_sockets_masked(host):
         assert host.run(f"systemctl is-failed --quiet {unit}").rc != 0, unit
 
 
+def test_dhcpcd_leaves_resolv_conf_to_unbound(host):
+    conf = host.file("/etc/dhcpcd.conf")
+    if not conf.exists:
+        pytest.skip("dhcpcd-base is not installed")
+    assert "nohook resolv.conf" in conf.content_string.splitlines()
+
+
 def test_stub_zone_resolves_test_domain(host, sovtest_vars):
     domain = sovtest_vars["sovtest_domain"]
     mail_ip = sovtest_vars["sovtest_ips"]["mail"]
