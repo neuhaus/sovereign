@@ -8,6 +8,7 @@ import time
 import pytest
 
 from conftest import (
+    clamav_mode,
     mail_client,
     run_playbook,
     sandbox_props,
@@ -80,6 +81,8 @@ def test_service_sandboxed(host, sovtest_vars, unit):
         pytest.skip("nginx is disabled in this scenario")
     if unit == "radicale.service" and without_radicale(sovtest_vars):
         pytest.skip("Radicale is disabled in this scenario")
+    if unit.startswith("clamav") and clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     name = host.check_output("systemctl list-units --type=service --all --no-legend --plain %s | cut -d' ' -f1", unit).split()[0]
     expected = {
         "ProtectSystem": "strict",
@@ -148,6 +151,8 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
         pytest.skip("nginx is disabled in this scenario")
     if unit == "radicale.service" and without_radicale(sovtest_vars):
         pytest.skip("Radicale is disabled in this scenario")
+    if unit.startswith("clamav") and clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     pid = host.check_output("systemctl show -p MainPID --value %s", service_name(host, unit))
     checked = []
     for path in [p for p in SECRETS if p not in NEEDED.get(unit, [])] + OTHER_SERVICE[unit]:
@@ -170,8 +175,10 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
 
 
 @pytest.mark.parametrize("unit", ["clamav-daemon", "clamav-freshclam"])
-def test_clamav_runs_unprivileged(host, unit):
+def test_clamav_runs_unprivileged(host, sovtest_vars, unit):
     # As clamav from the start, with no capabilities; clamd without a network.
+    if clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     props = sandbox_props(host, unit, ["User", "CapabilityBoundingSet", "PrivateNetwork", "RestrictAddressFamilies", "MemoryDenyWriteExecute"])
     assert props["User"] == "clamav" and props["CapabilityBoundingSet"] == "", props
     pid = host.check_output("systemctl show -p MainPID --value %s", unit)
@@ -180,8 +187,10 @@ def test_clamav_runs_unprivileged(host, unit):
         assert props.get("PrivateNetwork", "yes") == "yes" and props["RestrictAddressFamilies"] == "AF_UNIX", props
 
 
-def test_freshclam_waits_for_name_resolution(host):
+def test_freshclam_waits_for_name_resolution(host, sovtest_vars):
     # Otherwise its first update after boot fails before Unbound answers.
+    if clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     after = host.check_output("systemctl show -p After --value clamav-freshclam").split()
     assert "nss-lookup.target" in after
 

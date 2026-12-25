@@ -11,7 +11,7 @@ import time
 import pytest
 import yaml
 
-from conftest import run_playbook, sandbox_props, skip_without_restic, without_restic
+from conftest import clamav_mode, run_playbook, sandbox_props, skip_without_restic, without_restic
 
 testinfra_hosts = ["mail"]
 
@@ -40,16 +40,18 @@ def test_every_metric_in_the_rules_exists(host, sovtest_vars):
     # Run every job that writes a textfile metric once, so the test does not
     # depend on timers or on the order of the test files.
     backups = not without_restic(sovtest_vars)
+    local_clamav = clamav_mode(sovtest_vars) == "local"
     units = (
         "sovereign-mailqueue-metrics",
         "sovereign-support-status",
         "sovereign-reboot-pending",
         "sovereign-dane-check",
         "sovereign-integrity-check",
-        "sovereign-clamav-metrics",
     )
     if backups:
         units += ("sovereign-backup", "sovereign-backup-check")
+    if local_clamav:
+        units += ("sovereign-clamav-metrics",)
     for unit in units:
         host.check_output("systemctl start %s.service", unit)
     rules = yaml.safe_load((MONITORING / "alerts.yml").read_text())
@@ -60,6 +62,8 @@ def test_every_metric_in_the_rules_exists(host, sovtest_vars):
     exported = {line.split("{")[0].split(" ")[0] for line in metrics(host).splitlines() if not line.startswith("#")}
     if not backups:
         used = {name for name in used if not name.startswith("sovereign_backup_")}
+    if not local_clamav:
+        used = {name for name in used if not name.startswith("sovereign_clamav_")}
     assert used - exported == set()
 
 
@@ -102,8 +106,10 @@ def test_certificate_expiry_metric(host, ansible_var):
     assert len(values) == 1 and float(values[0]) == float(expiry), values
 
 
-def test_clamav_signature_age_metric(host):
+def test_clamav_signature_age_metric(host, sovtest_vars):
     # The mirror on dns downloads fresh signatures for every test run.
+    if clamav_mode(sovtest_vars) != "local":
+        pytest.skip("The signature metric is only exported by a local ClamAV")
     host.check_output("systemctl start sovereign-clamav-metrics.service")
     m = re.search(r"^sovereign_clamav_signatures_timestamp_seconds (\S+)$", metrics(host), re.M)
     assert m and 0 < time.time() - float(m.group(1)) < 7 * 86400, m and m.group(0)

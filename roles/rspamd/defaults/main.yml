@@ -51,7 +51,8 @@ rspamd_reject_extensions:
 # Internationalised mail scores high by default; see docs/ROLES.md, rspamd.
 rspamd_symbol_scores: {}
 
-# clamd's socket (clamav role).
+# Local clamd's socket (clamav role). With clamav_mode: remote, Rspamd uses
+# clamav_remote_server from the clamav role instead.
 rspamd_clamav_socket: /run/clamav/clamd.ctl
 # A scan may take this long. Rspamd gives up on a whole message after
 # rspamd_task_timeout, and a scan still running then would count as clean,

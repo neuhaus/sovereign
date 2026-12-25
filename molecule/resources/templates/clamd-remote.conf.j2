@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+# Test-only remote ClamAV daemon on the dns instance. The mail scenario with
+# clamav_mode: remote connects to this address over plain TCP, like a
+# production daemon on another host.
+DatabaseDirectory /var/lib/clamav
+LocalSocket /run/clamav/clamd.ctl
+TCPSocket 3310
+TCPAddr {{ sovtest_ips.dns }}
+Foreground yes
+LogSyslog yes
+StreamMaxLength 64M
+MaxThreads 4

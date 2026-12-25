@@ -112,6 +112,11 @@ def skip_without_restic(sovtest_vars):
         pytest.skip("restic is disabled in this scenario")
 
 
+def clamav_mode(sovtest_vars):
+    """ClamAV placement: local (the default), remote, or disabled."""
+    return str(sovtest_vars.get("clamav_mode", "local")).strip().lower()
+
+
 def without_roundcube(sovtest_vars):
     return not role_enabled(sovtest_vars, "roundcube")
 

@@ -1,0 +1,23 @@
+---
+# Debian 13 with a real ClamAV daemon on another host (the dns instance):
+# no local ClamAV packages, Rspamd streams attachments to that endpoint over
+# TCP. All other features remain enabled. Shared settings:
+# .config/molecule/config.yml
+provisioner:
+  name: ansible
+  inventory:
+    group_vars:
+      all:
+        sovtest_target: trixie
+        sovtest_remote_clamav: true
+        clamav_mode: remote
+        clamav_remote_host: "{{ sovtest_ips.dns }}"
+        clamav_remote_port: 3310
+        # Prefix for incus instance, profile and network names (max. 15 chars).
+        sovtest_prefix: sov-remote
+        sovtest_subnet: 10.234.16
+        sovtest_ips:
+          mail: 10.234.16.10
+          dns: 10.234.16.11
+          pebble: 10.234.16.12
+          recovery: 10.234.16.13

@@ -8,7 +8,7 @@
 
 Transform the legacy [Sovereign](https://github.com/sovereign/sovereign) mail/cloud stack into a highly secure, bare-metal, low-maintenance email server targeting Debian 13 (Trixie) and Debian Testing (Forky). The new architecture relies on official Debian packages (including `trixie-backports` where a release gap would otherwise force two configurations), modern Ansible collections, native systemd integration, and a self-contained CI pipeline on GitHub Actions that needs nothing beyond the stock Ubuntu runner plus incus.
 
-Target hardware: a small server with about 4 GB RAM (see [ROLES.md](ROLES.md#clamav)).
+Target hardware: a small server with about 3 GB RAM with local ClamAV, about 2 GB when it runs remotely or is disabled (see [ROLES.md](ROLES.md#clamav)).
 
 ## Guiding Principles
 
@@ -392,7 +392,7 @@ Today the mail domains' records live with the owner's DNS provider, and the valu
 | Roundcube database | own SQLite file |
 | App-Specific Passwords | 8-character id prefix + secret, selected by prefix (Dovecot 2.4: one row per passdb lookup) |
 | Password hashes | Argon2id only |
-| Target hardware | about 4 GB RAM |
+| Target hardware | about 3 GB RAM with local ClamAV, about 2 GB with remote or disabled ClamAV |
 | Antivirus | local ClamAV and an attachment policy |
 | Rspamd version | Debian packages as they are (3.12 / 4.1), one configuration |
 | postsrsd | 2.x, from `trixie-backports` on Debian 13 |

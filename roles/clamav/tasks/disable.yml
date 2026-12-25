@@ -1,0 +1,45 @@
+---
+# No local scanner in remote or disabled mode. Remove anything a previous
+# local install left behind, so no signatures, daemon or socket stay around.
+
+- name: Stop local ClamAV services
+  ansible.builtin.command:
+    argv: [systemctl, disable, --now, "{{ item }}"]
+  loop:
+    - clamav-daemon.service
+    - clamav-daemon.socket
+    - clamav-freshclam.service
+  register: clamav_disable_services
+  changed_when: clamav_disable_services.rc == 0
+  failed_when: false
+
+- name: Remove local ClamAV packages
+  ansible.builtin.apt:
+    name:
+      - clamav-daemon
+      - clamav-freshclam
+      - clamdscan
+    state: absent
+    purge: true
+    autoremove: true
+
+# Includes Sovereign's config, Debian's generated config, AppArmor additions,
+# sandbox drop-ins, the metric and its writer, and downloaded signatures.
+- name: Remove local ClamAV files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/clamav
+    - /etc/apparmor.d/local/usr.sbin.clamd
+    - /etc/apparmor.d/local/usr.bin.freshclam
+    - /etc/systemd/system/clamav-daemon.service.d
+    - /etc/systemd/system/clamav-daemon.socket.d
+    - /etc/systemd/system/clamav-freshclam.service.d
+    - /usr/local/sbin/sovereign-clamav-metrics
+    - "{{ clamav_metrics_dir }}/sovereign_clamav.prom"
+    - /var/lib/clamav
+    - /var/cache/clamav
+    - /var/log/clamav
+    - /run/clamav
+  notify: Reload systemd after removing ClamAV

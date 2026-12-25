@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client, skip_without_radicale, skip_without_roundcube
+from conftest import clamav_mode, mail_client, skip_without_radicale, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -588,12 +588,16 @@ CLAMD_CONF = "/etc/clamav/sovereign/clamd.conf"
 
 
 @pytest.mark.parametrize("service", ["clamav-daemon", "clamav-freshclam"])
-def test_clamav_services_running(host, service):
+def test_clamav_services_running(host, sovtest_vars, service):
+    if clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     assert host.service(service).is_running
     assert host.service(service).is_enabled
 
 
-def test_clamd_socket_only_for_rspamd(host):
+def test_clamd_socket_only_for_rspamd(host, sovtest_vars):
+    if clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     sock = host.file("/run/clamav/clamd.ctl")
     assert sock.is_socket and (sock.user, sock.group, sock.mode) == ("clamav", "_rspamd", 0o660)
     ping = "timeout 30 clamdscan --config-file=%s --ping 1" % CLAMD_CONF
@@ -602,16 +606,29 @@ def test_clamd_socket_only_for_rspamd(host):
         assert host.run("runuser -u %s -- %s" % (user, ping)).rc != 0, user
 
 
-def test_clamd_signatures_from_the_mirror(host):
+def test_clamd_signatures_from_the_mirror(host, sovtest_vars):
     # clamd reports the daily database it has loaded: "ClamAV 1.4.6/27839/<date>".
+    if clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     version = host.check_output("clamdscan --config-file=%s --version", CLAMD_CONF)
     assert version.count("/") == 2 and int(version.split("/")[1]) > 0, version
     assert "PrivateMirror http://" in host.file("/etc/clamav/sovereign/freshclam.conf").content_string
 
 
-def test_virus_rejected(client, ctx):
+def test_virus_rejected(client, ctx, sovtest_vars):
+    if clamav_mode(sovtest_vars) == "disabled":
+        pytest.skip("ClamAV is disabled in this scenario")
     result = client("smtp", ctx["mail_ip"], "someone@origin.example", ctx["alice"], unique("virus"), "eicar")
     assert not result["ok"] and "554" in result["error"] and "eicar" in result["error"].lower(), result
+
+
+def test_virus_not_scanned_when_disabled(client, ctx, sovtest_vars):
+    if clamav_mode(sovtest_vars) != "disabled":
+        pytest.skip("ClamAV is enabled in this scenario")
+    subject = unique("virusoff")
+    result = client("smtp", ctx["mail_ip"], "someone@origin.example", ctx["alice"], subject, "eicar")
+    assert result["ok"], result
+    assert delivered(client, ctx, ctx["alice"], ALICE, subject)
 
 
 def test_clean_attachment_delivered(client, ctx):
@@ -621,16 +638,53 @@ def test_clean_attachment_delivered(client, ctx):
     assert delivered(client, ctx, ctx["alice"], ALICE, subject)
 
 
-def test_failed_scan_defers(host, client, ctx):
+def test_failed_scan_defers(host, peer, client, ctx, sovtest_vars):
     # A frozen clamd accepts the connection but never answers: after
     # rspamd_clamav_timeout the scan fails, and the message is deferred
     # instead of delivered unscanned.
-    host.check_output("systemctl kill --signal=SIGSTOP clamav-daemon")
+    mode = clamav_mode(sovtest_vars)
+    if mode == "disabled":
+        pytest.skip("ClamAV is disabled in this scenario")
+    target = peer("dns") if mode == "remote" else host
+    unit = "sovtest-clamav-remote" if mode == "remote" else "clamav-daemon"
+    target.check_output("systemctl kill --signal=SIGSTOP %s", unit)
     try:
         result = client("smtp", ctx["mail_ip"], "someone@origin.example", ctx["alice"], unique("avfail"), "data")
     finally:
-        host.check_output("systemctl kill --signal=SIGCONT clamav-daemon")
+        target.check_output("systemctl kill --signal=SIGCONT %s", unit)
     assert not result["ok"] and "451" in result["error"], result
+
+
+def test_rspamd_antivirus_target(host, sovtest_vars):
+    mode = clamav_mode(sovtest_vars)
+    antivirus = host.file("/etc/rspamd/local.d/antivirus.conf")
+    force_actions = host.file("/etc/rspamd/local.d/force_actions.conf")
+    if mode == "disabled":
+        assert not antivirus.exists
+        assert not force_actions.exists
+        return
+    assert antivirus.exists and force_actions.exists
+    expected = "/run/clamav/clamd.ctl" if mode == "local" else "%s:3310" % sovtest_vars["sovtest_ips"]["dns"]
+    assert 'servers = "%s";' % expected in antivirus.content_string
+
+
+def test_no_local_clamav_when_not_local(host, sovtest_vars):
+    if clamav_mode(sovtest_vars) == "local":
+        pytest.skip("ClamAV is running locally in this scenario")
+    packages = host.check_output("dpkg-query -W -f '${db:Status-Abbrev} ${Package}\\n'").splitlines()
+    installed = [line.split()[1] for line in packages if line.startswith("ii ") and ("clam" in line.split()[1] or "freshclam" in line.split()[1])]
+    assert installed == []
+    for path in (
+        "/etc/clamav",
+        "/var/lib/clamav",
+        "/run/clamav",
+        "/usr/local/sbin/sovereign-clamav-metrics",
+        "/var/lib/prometheus/node-exporter/sovereign_clamav.prom",
+        "/etc/systemd/system/sovereign-clamav-metrics.timer",
+        "/etc/systemd/system/sovereign-clamav-metrics.service",
+    ):
+        assert not host.file(path).exists, path
+    assert host.run("systemctl list-unit-files --no-legend 'clamav*'").stdout.strip() == ""
 
 
 def test_outbound_mail_is_dkim_signed(host, client, ctx, sink):
@@ -689,6 +743,8 @@ def test_service_uses_its_own_file_and_debians_stays_untouched(host, sovtest_var
     # update that changes it. The service runs with Sovereign's file.
     if unit == "radicale":
         skip_without_radicale(sovtest_vars)
+    if unit.startswith("clamav") and clamav_mode(sovtest_vars) != "local":
+        pytest.skip("ClamAV is not running locally in this scenario")
     if unit == "redis-server":
         # Redis rewrites its process title; it reports its file itself.
         started_with = host.check_output("redis-cli -s /run/redis/redis-server.sock info server | grep ^config_file:")

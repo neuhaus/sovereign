@@ -1,6 +1,6 @@
 ---
-# Debian 13 without webmail, calendars or local restic: no PHP/PHP-FPM, no
-# Radicale, and no backup timers or credentials. nginx and HTTPS remain.
+# Debian 13 without webmail, calendars, local restic or virus scanning: no
+# PHP/PHP-FPM, Radicale, backup timers or local ClamAV. nginx and HTTPS remain.
 # Shared settings:
 # .config/molecule/config.yml
 provisioner:
@@ -12,6 +12,7 @@ provisioner:
         roundcube_enabled: false
         radicale_enabled: false
         restic_enabled: false
+        clamav_mode: disabled
         # Prefix for incus instance, profile and network names (max. 15 chars).
         sovtest_prefix: sov-minimal
         sovtest_subnet: 10.234.15

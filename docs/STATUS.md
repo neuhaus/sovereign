@@ -21,7 +21,7 @@ points. The plan itself is [PLAN.md](PLAN.md); history is in the commit messages
 | 3 GitOps admin | done | `maildb` mirrors the inventory, keeps passwords changed by users, a new hash resets; several mail domains |
 | 4 Extended tests | done | DANE, disaster recovery onto an empty instance, weekly run against Testing |
 | 5 Documentation | done | README, `docs/ADMINISTRATION.md`, `docs/DISK-ENCRYPTION.md`, `docs/BACKUP.md`, `docs/MIGRATION.md`, `docs/ROLES.md` |
-| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a hardware server, see "Open". Step 5: optional `roundcube`, `radicale` and `restic` with single `*_enabled` flags; nginx stays required |
+| 5.5 Operational readiness | in progress | steps 1-3 done, tested on Debian 13: migration guide fixed (`imapc:` location, `sync -1 -R`) and `test_migration.py`; backups fail on incomplete snapshots, export last attempt/exit code, weekly `restic check`; one revocation path ending Dovecot sessions; quotas enforced (`quota_mb`); certbot hook fails on failed reloads; SSH key and `sshd -T` checks; DANE over MTA-STS only if every MX has usable TLSA; password service `sovereign-passwd` instead of Roundcube writing the DB; CI pinned (`constraints.txt`, `.github/collections-ci.yml`). Step 4 (pilot on Debian 13) in progress on a hardware server, see "Open". Step 5: optional `roundcube`, `radicale` and `restic` with single `*_enabled` flags, and `clamav_mode` local/remote/disabled; nginx stays required |
 | 6 Split setup | open | VPS gateway + home server over WireGuard; first check what the OpenVZ VPS allows (DNAT) |
 
 ## Roles in `site.yml` (in order)
@@ -35,7 +35,7 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 | Mail database | SQLite (not PostgreSQL) | no extra daemon, no DB credentials, one file to back up |
 | App passwords | 8-character id prefix + secret, e.g. `PhOnE001-...` | Dovecot 2.4 fails a passdb lookup that returns several rows |
 | Password hashes | Argon2id only (`tools/hash-password`) | |
-| Antivirus | local ClamAV and an attachment policy | see ROLES.md, clamav |
+| Antivirus | `clamav_mode`: `local` by default, `remote` (streaming to another host over TCP), or `disabled`; the attachment policy always applies | local avoids a network scan endpoint; remote saves clamd's 1 to 1.2 GB memory and its signature updates; disabled is an explicit choice for servers that accept mail without virus scanning; see ROLES.md, clamav |
 | Rspamd | Debian packages as they are (3.12 on 13, 4.1 on Testing) | no backport exists; same config works for both |
 | postsrsd | 2.x from `trixie-backports` on Debian 13 | Debian 13 ships 1.x with a different interface; Testing has 2.x |
 | OpenSSH | >= 10.6 from `trixie-backports` on Debian 13 | Debian 13 ships 10.0; Testing has 10.6 |
@@ -54,7 +54,7 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 | Backups required | `restic_enabled: true` by default; the role fails without repository and password | no server without backups by accident; `restic_enabled: false` is an explicit choice that backups happen elsewhere |
 | Optional components | `roundcube_enabled`, `radicale_enabled`, `restic_enabled`, all `true` by default; nginx is always installed | installs may omit webmail and its PHP runtime, calendars, or local backups with one flag each; disabling removes local packages, configs, services and credentials, but never mail, calendar data or backup repositories |
 | Mail database location | `/var/lib/sovereign/maildb/`, owned by the password service's user `maildb-passwd` | the rollback journal needs a writable directory, and root runs scripts from `/var/lib/sovereign` |
-| Target hardware | 4 GB RAM | see ROLES.md, clamav |
+| Target hardware | about 3 GB RAM with local ClamAV; about 2 GB with remote or disabled ClamAV | see ROLES.md, clamav |
 
 ## Findings worth knowing
 
@@ -283,6 +283,19 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   packages and PHP-FPM with it, so no PHP remains installed. Cleanup runs on
   every disabled converge, both on fresh installs and when a component is
   removed later.
+- ClamAV uses `clamav_mode`: `local` (the default), `remote` or `disabled`.
+  Remote mode removes every local ClamAV package, signature directory,
+  service, timer and metric, points Rspamd at `clamav_remote_host`:
+  `clamav_remote_port` over TCP, and keeps the failed-scan rule that defers
+  mail when the scanner is unreachable or times out. Disabled mode also
+  removes Rspamd's antivirus and virus-failure configuration; the separate
+  attachment policy remains. The new `remote-clamav` Molecule scenario uses
+  a real clamd on the `dns` instance; `minimal` checks disabled-mode cleanup.
+  In the remote scenario on 2026-12-25, after converge and idempotence, the
+  mail container's cgroup showed 1.2 GiB current and 1.3 GiB peak; the remote
+  clamd held about 956 MiB on `dns`. This is a container measurement, not the
+  VM load test: it supports the 2 GB target for remote mode, while local mode
+  remains about 3 GB with clamd's signatures and update headroom.
 - Unbound: systemd-resolved is masked when present; check on real servers.
 - BSI TR-03116-4 (Stand 2025) compared with the TLS settings: signature
   algorithms need no pin; TLS 1.3 only for clients stays a deliberate
@@ -302,8 +315,9 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   trigger, append-only, disaster recovery, monitoring and load tests without
   restic-specific exemptions.
 - CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix with
-  Debian 13, Testing and the `minimal` scenario without webmail, calendars or
-  local backups) on every push to `trixie`. The weekly run against
+  Debian 13, Testing, the `minimal` scenario without webmail, calendars,
+  local backups or ClamAV, and `remote-clamav` using another host for scanning)
+  on every push to `trixie`. The weekly run against
   Testing fires only from the default branch, `master`, which has no
   workflow yet: it hasn't run.
 - VM check by hand, not in CI: `mail` created with `incus init --vm` and 4 GiB

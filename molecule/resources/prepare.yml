@@ -137,6 +137,72 @@
         enabled: true
         daemon_reload: true
 
+    # The remote-scanner scenario uses a real clamd on this instance. Other
+    # scenarios leave it uninstalled and scan locally on mail.
+    - name: Install a remote ClamAV daemon for the remote-scanner scenario
+      ansible.builtin.apt:
+        name: clamav-daemon
+        state: present
+        install_recommends: false
+        policy_rc_d: 101
+      when: sovtest_remote_clamav | default(false) | bool
+
+    - name: Configure the remote ClamAV daemon to listen on TCP
+      ansible.builtin.template:
+        src: templates/clamd-remote.conf.j2
+        dest: /etc/clamav/clamd.conf
+        owner: root
+        group: clamav
+        mode: "0644"
+      when: sovtest_remote_clamav | default(false) | bool
+
+    - name: Keep the package's own clamd units off
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - clamav-daemon.service
+        - clamav-daemon.socket
+      when: sovtest_remote_clamav | default(false) | bool
+
+    - name: Install the remote ClamAV test service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/sovtest-clamav-remote.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Remote ClamAV test daemon on the dns instance
+          After=network-online.target
+          Wants=network-online.target
+          [Service]
+          User=clamav
+          Group=clamav
+          RuntimeDirectory=clamav
+          ExecStart=/usr/sbin/clamd --foreground=true
+          Restart=on-failure
+          RestartSec=2
+          [Install]
+          WantedBy=multi-user.target
+      when: sovtest_remote_clamav | default(false) | bool
+
+    - name: Start the remote ClamAV test service
+      ansible.builtin.systemd_service:
+        name: sovtest-clamav-remote
+        state: started
+        enabled: true
+        daemon_reload: true
+      when: sovtest_remote_clamav | default(false) | bool
+
+    - name: Wait for the remote clamd TCP endpoint
+      ansible.builtin.wait_for:
+        host: "{{ sovtest_ips.dns }}"
+        port: 3310
+        timeout: 120
+      when: sovtest_remote_clamav | default(false) | bool
+
     # The SMTP sink's certificate for the DANE tests: self-signed, so that only a
     # matching TLSA record can make Postfix trust it.
     - name: Create the sink's directory

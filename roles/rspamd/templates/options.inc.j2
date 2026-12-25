@@ -1,3 +1,4 @@
 # {{ ansible_managed }}
-# Time for one message, virus scan included (antivirus.conf).
+# Time for one message, including the virus scan when configured
+# (antivirus.conf; local or remote ClamAV).
 task_timeout = {{ rspamd_task_timeout }}s;

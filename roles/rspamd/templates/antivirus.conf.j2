@@ -1,9 +1,9 @@
 # {{ ansible_managed }}
-# ClamAV on this server (clamav role). Every attachment is scanned on its
-# own; text and image parts are not (Rspamd's defaults).
+# ClamAV on this server or a remote host (clamav_mode). Every attachment is
+# scanned on its own; text and image parts are not (Rspamd's defaults).
 clamav {
   type = "clamav";
-  servers = "{{ rspamd_clamav_socket }}";
+  servers = "{{ clamav_remote_server if (clamav_mode | default('local')) == 'remote' else rspamd_clamav_socket }}";
   symbol = "CLAM_VIRUS";
   action = "reject";
   scan_mime_parts = true;

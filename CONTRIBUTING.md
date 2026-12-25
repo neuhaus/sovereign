@@ -10,7 +10,7 @@ The current state of the rebuild, decisions that go beyond the modernization pla
 
 ## Development environment
 
-Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it). Scenarios: `trixie` (all features), `testing` (the same on Debian Testing) and `minimal` (Debian 13 with `roundcube_enabled`, `radicale_enabled` and `restic_enabled` all `false`).
+Tests run with [Molecule](https://ansible.readthedocs.io/projects/molecule/) in [incus](https://linuxcontainers.org/incus/) system containers. Each scenario starts four containers on its own bridge: `mail` (the system under test), `dns` (authoritative mock DNS for `sovereign.test`, also the remote ClamAV host in the remote-scanner scenario), `pebble` (a local ACME server) and `recovery` (empty until the disaster recovery test restores the backup onto it). Scenarios: `trixie` (all features, local ClamAV), `testing` (the same on Debian Testing), `minimal` (Debian 13 with `roundcube_enabled`, `radicale_enabled` and `restic_enabled` all `false` and `clamav_mode: disabled`) and `remote-clamav` (Debian 13 with `clamav_mode: remote` using a clamd on `dns`).
 
 ```sh
 # The exact versions CI uses (Python 3.14):
@@ -24,6 +24,7 @@ molecule list   # loads all scenarios, catches errors in molecule.yml
 molecule test --scenario-name trixie
 molecule test --scenario-name testing
 molecule test --scenario-name minimal
+molecule test --scenario-name remote-clamav
 ```
 
 Your user needs access to incus (membership in `incus-admin`). During development, `molecule converge` and `molecule verify` keep the containers running between iterations; `molecule destroy` removes them.

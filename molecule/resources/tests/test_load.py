@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from conftest import mail_client, role_enabled, without_radicale, without_restic, without_roundcube
+from conftest import clamav_mode, mail_client, role_enabled, without_radicale, without_restic, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -22,7 +22,7 @@ BOB = "sovtest-bob-pass"
 MESSAGES = 300
 REPORT = "/var/tmp/sovtest-load-report.txt"
 SAMPLES = "/var/tmp/sovtest-mem.log"
-SERVICES = ["dovecot", "rspamd", "redis-server", "clamav-daemon", "clamav-freshclam", "postfix", "unbound"]
+SERVICES = ["dovecot", "rspamd", "redis-server", "postfix", "unbound"]
 
 
 def wait_inactive(host, unit, seconds):
@@ -58,6 +58,8 @@ def load(host, peer, sovtest_vars):
     services += (["radicale"] if not without_radicale(sovtest_vars) else [])
     services += (["sovereign-backup"] if backups else [])
     services += ([php_fpm.removesuffix(".service")] if php_fpm else [])
+    if clamav_mode(sovtest_vars) == "local":
+        services += ["clamav-daemon", "clamav-freshclam"]
 
     start = host.check_output("date '+%Y-%m-%d %H:%M:%S'")
     host.run("rm -f %s", SAMPLES)

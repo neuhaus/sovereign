@@ -53,3 +53,7 @@
   ansible.builtin.command:
     argv: [/usr/local/sbin/sovereign-clamav-metrics]
   changed_when: true
+
+- name: Reload systemd after removing ClamAV
+  ansible.builtin.systemd_service:
+    daemon_reload: true

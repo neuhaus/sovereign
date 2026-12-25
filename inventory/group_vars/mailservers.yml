@@ -72,6 +72,17 @@ restic_password: "{{ vault_restic_password }}"
 #   AWS_ACCESS_KEY_ID: "{{ vault_backup_key_id }}"
 #   AWS_SECRET_ACCESS_KEY: "{{ vault_backup_key }}"
 
+# --- Virus scanning -------------------------------------------------------------
+# local (default): clamd and freshclam on this server.
+# remote: no local ClamAV; Rspamd streams attachments to this TCP endpoint.
+#         Use a trusted private network or VPN: the protocol is plain TCP
+#         without authentication, and the other host needs StreamMaxLength >= 64M.
+# disabled: no virus scan; the attachment policy still rejects executables/scripts.
+# clamav_mode: remote
+# clamav_remote_host: clamav.example.org
+# clamav_remote_port: 3310
+# clamav_mode: disabled
+
 # --- Filters --------------------------------------------------------------------
 # ManageSieve (port 4190) is only for Roundcube, on loopback. To let mail clients
 # edit filters directly, open it to the outside:

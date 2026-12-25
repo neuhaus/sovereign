@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ github.event_name == 'schedule' && fromJSON('["testing"]') || fromJSON('["trixie", "testing", "minimal"]') }}
+        scenario: ${{ github.event_name == 'schedule' && fromJSON('["testing"]') || fromJSON('["trixie", "testing", "minimal", "remote-clamav"]') }}
     steps:
       - uses: actions/checkout@v7
 

@@ -94,13 +94,36 @@
     - {src: mime_types.conf, dest: mime_types.conf}
     - {src: composites.conf, dest: composites.conf}
     - {src: classifier-bayes.conf, dest: classifier-bayes.conf}
-    - {src: antivirus.conf, dest: antivirus.conf}
-    - {src: force_actions.conf, dest: force_actions.conf}
     - {src: groups.conf, dest: groups.conf}
     - {src: options.inc, dest: options.inc}
     - {src: logging.inc, dest: logging.inc}
   loop_control:
     label: "{{ item.dest }}"
+  notify: Rspamd configuration changed
+
+- name: Configure virus scanning
+  ansible.builtin.template:
+    src: "{{ item.src }}.j2"
+    dest: "/etc/rspamd/local.d/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - {src: antivirus.conf, dest: antivirus.conf}
+    - {src: force_actions.conf, dest: force_actions.conf}
+  loop_control:
+    label: "{{ item.dest }}"
+  when: (clamav_mode | default('local')) in ['local', 'remote']
+  notify: Rspamd configuration changed
+
+- name: Remove virus scanning configuration when ClamAV is disabled
+  ansible.builtin.file:
+    path: "/etc/rspamd/local.d/{{ item }}"
+    state: absent
+  loop:
+    - antivirus.conf
+    - force_actions.conf
+  when: (clamav_mode | default('local')) == 'disabled'
   notify: Rspamd configuration changed
 
 # Written by the package's first start, before logging.inc sends the log to

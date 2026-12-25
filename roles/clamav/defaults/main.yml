@@ -1,10 +1,31 @@
 ---
+# Where virus scanning happens:
+#   local     install clamd and freshclam on this server (default)
+#   remote    stream attachments to a ClamAV daemon on another host over TCP
+#   disabled  do not scan attachments
+# Switching away from local removes the local packages, signatures, service,
+# timer and metric; it never stops or changes a remote scanner.
+clamav_mode: local
+
+# Required with clamav_mode: remote. Rspamd connects to this host and port;
+# the remote clamd must listen on TCP (TCPSocket, TCPAddr) and allow this
+# server's address. Configure its StreamMaxLength at least as high as
+# clamav_stream_max_length below. Keep the endpoint on a trusted private
+# network: the ClamAV protocol is plain TCP without authentication.
+clamav_remote_host: ""
+clamav_remote_port: 3310
+
+# Rspamd's servers setting for a remote daemon (brackets around IPv6).
+clamav_remote_server: >-
+  {{ (('[' ~ clamav_remote_host ~ ']') if ':' in clamav_remote_host else clamav_remote_host)
+     ~ ':' ~ (clamav_remote_port | int | string) }}
+
 # Sovereign's own configuration files; Debian's stay unused (docs/ROLES.md).
 clamav_config_dir: /etc/clamav/sovereign
 
 # Load a signature update next to the old copy, so that scanning never
 # pauses, at about twice clamd's memory for that moment. false for servers
-# below 4 GB: scans pause while an update loads (docs/ROLES.md#clamav).
+# with about 2 GB: scans pause while an update loads (docs/ROLES.md#clamav).
 clamav_concurrent_reload: true
 
 # clamd's socket, created by systemd (clamav-daemon.socket). Only Rspamd's
@@ -46,9 +67,11 @@ clamav_inaccessible_paths:
 # node_exporter (sovereign_clamav_signatures_timestamp_seconds).
 clamav_metrics_dir: "{{ node_exporter_textfile_dir | default('/var/lib/prometheus/node-exporter') }}"
 
-# Picked up by the systemd_timers role.
-clamav_timer_jobs:
-  - name: clamav-metrics
-    description: Export the age of the loaded ClamAV signatures
-    command: /usr/local/sbin/sovereign-clamav-metrics
-    on_calendar: hourly
+# Picked up by the systemd_timers role. Only a local clamd has signatures to
+# report; remote and disabled modes remove this timer.
+clamav_timer_jobs: >-
+  {{ [] if (clamav_mode | default('local')) != 'local' else
+     [{'name': 'clamav-metrics',
+       'description': 'Export the age of the loaded ClamAV signatures',
+       'command': '/usr/local/sbin/sovereign-clamav-metrics',
+       'on_calendar': 'hourly'}] }}
