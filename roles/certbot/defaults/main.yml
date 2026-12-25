@@ -20,7 +20,7 @@ certbot_server: https://acme-v02.api.letsencrypt.org/directory
 #   http  a file on port 80 (HTTP-01): the names must point to this server.
 #   dns   a TXT record this server answers itself while certbot runs
 #         (DNS-01, Debian's certbot-dns-standalone), reached through CNAME
-#         and NS records set up once (README). Works while the names still
+#         and NS records set up once (INSTALL.md). Works while the names still
 #         point elsewhere, e.g. to the old server during a move.
 # Changing it reissues the certificate with the same key.
 certbot_challenge: http

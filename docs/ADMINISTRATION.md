@@ -99,7 +99,7 @@ One server can host any number of mail domains. `alice@example.org` and `alice@e
 
 **To add a domain:**
 
-1. Add its records for the new domain, except DKIM (see the DNS table in the README): MX, SPF, DMARC, and CNAMEs for `mta-sts`, `autoconfig` and `autodiscover`. MX and CNAMEs point to the existing mail host. The new domain needs no A record for the mail host, no PTR and no TLSA record of its own.
+1. Add its records for the new domain, except DKIM (see the DNS table in [INSTALL.md](../INSTALL.md)): MX, SPF, DMARC, and CNAMEs for `mta-sts`, `autoconfig` and `autodiscover`. MX and CNAMEs point to the existing mail host. The new domain needs no A record for the mail host, no PTR and no TLSA record of its own.
 2. Wait until the names resolve, because they are added to the certificate over HTTP.
 3. In the inventory, add the domain to `mail_domains` and these three names to `certbot_domains`. The playbook stops and names any it finds missing. Keep the mail host first.
 
@@ -163,7 +163,7 @@ The certificate's key stays the same across renewals so that the TLSA record sta
 
 1. Lower the TTL of the TLSA record ahead of time, and wait for the old TTL to pass.
 2. On the server: `certbot renew --force-renewal --new-key --key-type ecdsa --elliptic-curve secp384r1 --cert-name mail.example.org` (the curve of `certbot_elliptic_curve`; certbot keeps it for later renewals)
-3. Compute the new hash (see the README) and publish it immediately. The deploy hook runs the TLSA check right away; until the new record is published it mails the postmaster, which is expected here.
+3. Compute the new hash (see [INSTALL.md](../INSTALL.md)) and publish it immediately. The deploy hook runs the TLSA check right away; until the new record is published it mails the postmaster, which is expected here.
 
 Until the new record has spread, servers using DANE defer mail to you and retry later; they do not bounce it.
 

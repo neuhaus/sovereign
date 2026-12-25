@@ -85,7 +85,7 @@ Every service a module adds must get the same level of hardening as the existing
 - **Fewest capabilities:** `CapabilityBoundingSet=` lists exactly what the service needs, each one justified in a comment. Prefer runtime directories, group membership or socket permissions over `CAP_DAC_OVERRIDE`.
 - **Read restrictions:** `/var`, `/srv`, `/opt`, `/mnt` and `/media` as an allowlist (`TemporaryFileSystem=` plus `BindPaths=`/`BindReadOnlyPaths=` for the service's own directories), and other services' secrets in `/etc` hidden with `InaccessiblePaths=` (TLS keys only for services that terminate TLS). A `-` path that doesn't exist when the service starts stays visible until its next restart; the [sandbox_refresh](docs/ROLES.md#sandbox_refresh) role restarts such services at the end of the run. Name the drop-in `sovereign-hardening.conf`, which it looks for.
 - **Network:** listen on a Unix socket or loopback unless the service is meant to be reached from outside; `RestrictAddressFamilies=` limited to what it uses; `IPAddressDeny=any` with `IPAddressAllow=` for a service that needs no outgoing connections, or only to known peers. A loopback port without authentication gets an nftables owner rule (`/etc/nftables.d/sovereign-output/`) so that only its intended users reach it.
-- **A port open to the outside** goes into the nftables role, the README's port table and the listener test. A login it offers gets a fail2ban jail, with the client's real address.
+- **A port open to the outside** goes into the nftables role, the INSTALL.md port table and the listener test. A login it offers gets a fail2ban jail, with the client's real address.
 - **Settings in files of the role's own,** not in Debian's conffiles: a drop-in, an include or a `--config` argument (see the Upgrades principle).
 - **Tests:** add the unit to the sandbox and secrets tests in `test_mail.py`, check its capability set exactly, and for an IP filter, that an outgoing connection from its cgroup fails. The service's functional tests show that the sandbox leaves it working.
 - **Measure it:** `systemd-analyze security <unit>` should end up around 3 or lower. If it can't, the role's chapter in ROLES.md says why (e.g. sshd must give the admin a root shell).
@@ -118,11 +118,11 @@ Consider the following checklist when reviewing a module's design.
 - Does the role add an nginx site? If so, it includes `/etc/nginx/snippets/sovereign-tls.conf` for HTTPS, its host names are in `certbot_domains`, it notifies `Nginx configuration changed` (handled by the nginx role, do not redefine it), and somebody knowledgeable in nginx configuration and security has reviewed it.
 - Can the role's service write to a directory containing something root executes? SQLite writers need write access to the database's directory, so keep that directory separate.
 - Does the role add a service? It gets the hardening described under [Hardening](#hardening), with tests, before it is merged.
-- Does the role open a port? If so, update the nftables role, the README's port table and the firewall and listener tests.
+- Does the role open a port? If so, update the nftables role, the INSTALL.md port table and the firewall and listener tests.
 - Does the role install a file into `/usr` outside `/usr/local`? Add it to `integrity_usr_expected` in the integrity role, or the daily check reports it.
 - Does the role change a Debian conffile? Use a file of its own instead (see [Upgrades](#upgrades)).
 - Does the service need to tell the admin something? Mail `root` (it reaches the postmaster) and export a metric with an example alert, like the reboot and TLSA checks.
-- Does README.md need to be updated based on new or changed finalization instructions?
+- Does README.md or INSTALL.md need updating with new or changed setup instructions?
 
 ## Submitting pull requests
 

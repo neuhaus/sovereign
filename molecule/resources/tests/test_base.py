@@ -283,7 +283,7 @@ def test_node_exporter_serves_metrics(host):
 # open ports, the exporters (firewalled to monitoring_sources) and the DHCP
 # client. A new listener fails here even though the firewall would drop its
 # traffic, so the firewall stays a second layer, not the only one. Keep in
-# sync with nftables_open_tcp_ports and the port table in README.md.
+# sync with nftables_open_tcp_ports and the port table in INSTALL.md.
 # A socket shows up under every process holding it: Postfix's master or an
 # smtpd child, Dovecot's master or its login and stats processes.
 POSTFIX = {"master", "smtpd"}

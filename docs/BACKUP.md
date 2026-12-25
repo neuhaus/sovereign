@@ -161,7 +161,7 @@ The full recovery onto a new server. The automated tests run these steps on both
 
 Order matters: **restore first, then run the playbook.** Otherwise it generates new keys, and the existing mail, DKIM records and TLSA records would no longer fit them.
 
-1. Install Debian and prepare the server as in the README. Point the DNS records at the new address, so that it has the old server's names.
+1. Install Debian and prepare the server as in [INSTALL.md](../INSTALL.md). Point the DNS records at the new address, so that it has the old server's names.
 
 2. On the new server, install restic and restore the latest snapshot:
 
