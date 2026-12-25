@@ -122,12 +122,12 @@ jobs:
         run: |
           for instance in $(sudo incus list --format csv --columns n); do
             echo "::group::${instance}: failed units and their journals"
-            sudo incus exec "$instance" -- systemctl --failed --no-pager || true
-            for unit in $(sudo incus exec "$instance" -- systemctl --failed --plain --no-legend | awk '{print $1}'); do
-              sudo incus exec "$instance" -- systemctl status --no-pager --full "$unit" || true
-              sudo incus exec "$instance" -- journalctl --no-pager --boot --unit "$unit" --lines 100 || true
+            units=$(sudo timeout --kill-after=5 20 incus exec "$instance" -- systemctl --failed --plain --no-legend 2>/dev/null | awk '{print $1}' || true)
+            for unit in $units; do
+              sudo timeout --kill-after=5 30 incus exec "$instance" -- systemctl status --no-pager --full "$unit" || true
+              sudo timeout --kill-after=5 30 incus exec "$instance" -- journalctl --no-pager --boot --unit "$unit" --lines 100 || true
             done
-            sudo incus exec "$instance" -- sh -c 'command -v fail2ban-client >/dev/null && fail2ban-client banned' || true
+            sudo timeout --kill-after=5 20 incus exec "$instance" -- sh -c 'command -v fail2ban-client >/dev/null && fail2ban-client banned' || true
             echo "::endgroup::"
           done
 
@@ -135,4 +135,4 @@ jobs:
         if: always()
         env:
           SCENARIO: ${{ matrix.scenario }}
-        run: sg incus-admin -c "molecule destroy --scenario-name $SCENARIO"
+        run: timeout --kill-after=10 180 sg incus-admin -c "molecule destroy --scenario-name $SCENARIO"
