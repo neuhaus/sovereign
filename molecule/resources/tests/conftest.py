@@ -135,11 +135,6 @@ def skip_without_radicale(sovtest_vars):
         pytest.skip("Radicale is disabled in this scenario")
 
 
-def without_nginx(sovtest_vars):
-    """nginx is a required role; its web features are always installed."""
-    return False
-
-
 @pytest.fixture(scope="module")
 def ansible_var(host):
     """Return a fully templated inventory variable of the instance under test."""

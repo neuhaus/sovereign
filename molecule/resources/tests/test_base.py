@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from conftest import mail_client, without_nginx
+from conftest import mail_client
 
 testinfra_hosts = ["mail"]
 
@@ -297,9 +297,6 @@ EXTERNAL_UDP_ALLOWED = {68: {"systemd-network"}, 546: {"systemd-network"}}
 
 def test_external_listeners_are_exactly_the_documented_ones(host, sovtest_vars):
     expected_tcp = dict(EXTERNAL_TCP)
-    if without_nginx(sovtest_vars):
-        expected_tcp.pop(80)
-        expected_tcp.pop(443)
     loopback = ("127.", "[::1]", "[::ffff:127.")
     tcp, udp = {}, {}
     for line in host.check_output("ss --listening --numeric --tcp --udp --processes").splitlines()[1:]:

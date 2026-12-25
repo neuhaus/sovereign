@@ -316,10 +316,11 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   restic-specific exemptions.
 - CI: `.github/workflows/ci.yml` (lint, `molecule list`, Molecule matrix with
   Debian 13, Testing, the `minimal` scenario without webmail, calendars,
-  local backups or ClamAV, and `remote-clamav` using another host for scanning)
-  on every push to `trixie`. The weekly run against
-  Testing fires only from the default branch, `master`, which has no
-  workflow yet: it hasn't run.
+  local backups or ClamAV, and `remote-clamav` using another host for scanning).
+  Pushes and pull requests run only `minimal`; release-candidate tags and
+  manual dispatches run all four scenarios. The weekly run against Testing
+  fires only from the default branch, `master`, which has no workflow yet:
+  it hasn't run.
 - VM check by hand, not in CI: `mail` created with `incus init --vm` and 4 GiB
   of RAM. Needed for kernel settings, IP filters, AppArmor and the memory test
   (`test_load.py`).

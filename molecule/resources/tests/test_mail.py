@@ -12,7 +12,6 @@ from conftest import (
     mail_client,
     run_playbook,
     sandbox_props,
-    without_nginx,
     without_radicale,
     without_restic,
     without_roundcube,
@@ -77,8 +76,6 @@ def test_pebble_issuance_root_trusted(host):
 def test_service_sandboxed(host, sovtest_vars, unit):
     if unit.startswith("php") and without_roundcube(sovtest_vars):
         pytest.skip("Roundcube is disabled in this scenario")
-    if unit == "nginx.service" and without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     if unit == "radicale.service" and without_radicale(sovtest_vars):
         pytest.skip("Radicale is disabled in this scenario")
     if unit.startswith("clamav") and clamav_mode(sovtest_vars) != "local":
@@ -147,8 +144,6 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
     # nothing there.
     if unit.startswith("php") and without_roundcube(sovtest_vars):
         pytest.skip("Roundcube is disabled in this scenario")
-    if unit == "nginx.service" and without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     if unit == "radicale.service" and without_radicale(sovtest_vars):
         pytest.skip("Radicale is disabled in this scenario")
     if unit.startswith("clamav") and clamav_mode(sovtest_vars) != "local":
@@ -250,9 +245,7 @@ def test_auth_workers_are_limited(host, peer, sovtest_vars):
     assert counts and max(counts) - 1 <= 4, counts
 
 
-def test_nginx_capabilities(host, sovtest_vars):
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
+def test_nginx_capabilities(host):
     caps = host.check_output("systemctl show -p CapabilityBoundingSet --value nginx.service").split()
     assert sorted(caps) == sorted(
         ["cap_net_bind_service", "cap_setuid", "cap_setgid", "cap_chown", "cap_dac_override", "cap_kill"]

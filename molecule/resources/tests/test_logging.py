@@ -7,8 +7,6 @@ second day on).
 
 import pytest
 
-from conftest import without_nginx
-
 testinfra_hosts = ["mail"]
 
 NGINX_LOGS = "/var/log/nginx/sovereign"
@@ -47,26 +45,20 @@ def test_fail2ban_logs_to_the_journal(host):
     assert "SYSTEMD-JOURNAL" in host.check_output("fail2ban-client get logtarget")
 
 
-def test_nginx_logs_to_its_directory(host, sovtest_vars):
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
+def test_nginx_logs_to_its_directory(host):
     marker = "/sovtest-logging-%s" % host.check_output("date +%s%N")
     host.run("curl -s -o /dev/null http://127.0.0.1%s", marker)
     assert marker in host.file(NGINX_LOGS + "/access.log").content_string
 
 
 @pytest.mark.parametrize("name", ["access.log", "error.log"])
-def test_nginx_logs_only_for_adm(host, sovtest_vars, name):
+def test_nginx_logs_only_for_adm(host, name):
     # Client addresses and URLs with mail addresses (DAV), from the start.
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     log = host.file(NGINX_LOGS + "/" + name)
     assert (log.user, log.group, log.mode) == ("www-data", "adm", 0o640)
 
 
-def test_nginx_rotation_compresses_from_the_second_day(host, sovtest_vars):
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
+def test_nginx_rotation_compresses_from_the_second_day(host):
     host.check_output("rm -f %s/*.log.*", NGINX_LOGS)
     for _ in range(2):
         host.run("curl -s -o /dev/null http://127.0.0.1/sovtest-rotation")

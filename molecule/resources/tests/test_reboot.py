@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from conftest import mail_client, skip_without_restic, without_nginx, without_radicale
+from conftest import mail_client, skip_without_restic, without_radicale
 
 testinfra_hosts = ["mail"]
 
@@ -69,8 +69,6 @@ def test_system_running_without_failed_units(rebooted):
     ],
 )
 def test_service_started(host, rebooted, sovtest_vars, service):
-    if service == "nginx" and without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     if service == "radicale" and without_radicale(sovtest_vars):
         pytest.skip("Radicale is disabled in this scenario")
     assert host.service(service).is_running

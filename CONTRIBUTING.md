@@ -29,7 +29,7 @@ molecule test --scenario-name remote-clamav
 
 Your user needs access to incus (membership in `incus-admin`). During development, `molecule converge` and `molecule verify` keep the containers running between iterations; `molecule destroy` removes them.
 
-CI runs the same steps on GitHub Actions (`.github/workflows/ci.yml`). When a Molecule run fails there, the job prints the failed units with their journals and the current fail2ban bans of every instance.
+CI runs the same steps on GitHub Actions (`.github/workflows/ci.yml`). Pushes and pull requests run lint and the `minimal` scenario. Release-candidate tags matching `v*-rc*`, and manual workflow dispatches, run all four scenarios; the weekly schedule runs `testing`. When a Molecule run fails there, the job prints the failed units with their journals and the current fail2ban bans of every instance.
 
 Test accounts and their passwords are defined in `.config/molecule/config.yml`. Molecule expands environment variables in that file, so every dollar sign (for example in password hashes) must be written as `$$`.
 
@@ -125,4 +125,4 @@ Verify that your changes pass `yamllint --strict .`, `ansible-lint` and all Mole
 
 Use good commit practices to document your changes. Don't assume the developer reviewing your commits has access to GitHub. The developer could be a future maintainer in a different environment. Similarly, as you address feedback on the pull request, do not assume the reviewer has access to GitHub.
 
-Code must work on Debian 13 and on Debian Testing; CI tests both. Mention in the pull request if you also tested on a real server.
+Code must work on Debian 13 and on Debian Testing; the full CI matrix tests both. Mention in the pull request if you also tested on a real server.

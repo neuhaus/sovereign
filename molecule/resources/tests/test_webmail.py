@@ -14,7 +14,6 @@ from conftest import (
     mail_client,
     skip_without_radicale,
     skip_without_roundcube,
-    without_nginx,
     without_radicale,
     without_roundcube,
 )
@@ -179,8 +178,6 @@ def test_csp_report_endpoint_accepts_only_post(host, ctx, sovtest_vars):
 @pytest.mark.parametrize("site", ["web", "dav", "mta-sts", "autoconfig"])
 @pytest.mark.parametrize("method", ["GET", "OPTIONS"])
 def test_no_cors_headers(host, ctx, sovtest_vars, site, method):
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     if site == "web":
         skip_without_roundcube(sovtest_vars)
     if site == "dav":
@@ -246,8 +243,6 @@ def test_scanner_paths_reveal_nothing(host, ctx, sovtest_vars, path):
         )
 
     d = ctx["domain"]
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     answers = {
         "mta-sts." + d: code("mta-sts." + d),
         "autoconfig." + d: code("autoconfig." + d),
@@ -272,10 +267,8 @@ def test_scanner_paths_reveal_nothing(host, ctx, sovtest_vars, path):
     assert not wrong, wrong
 
 
-def test_only_nginx_serves_http(host, sovtest_vars):
+def test_only_nginx_serves_http(host):
     # No Apache pulled in by the PHP packages.
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
     installed = host.check_output("dpkg-query -W -f '${db:Status-Abbrev}${Package}\\n'")
     assert not [line for line in installed.splitlines() if line.startswith("ii") and "apache2" in line]
 

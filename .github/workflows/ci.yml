@@ -6,6 +6,9 @@ on:
     branches:
       - master
       - trixie
+    # Release candidates run the full matrix below.
+    tags:
+      - "v*-rc*"
   pull_request:
   workflow_dispatch:
   # Weekly against Debian Testing, to catch upstream breakage early. GitHub runs
@@ -57,7 +60,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ${{ github.event_name == 'schedule' && fromJSON('["testing"]') || fromJSON('["trixie", "testing", "minimal", "remote-clamav"]') }}
+        # Pushes and pull requests use the fast lane. Release-candidate tags
+        # and manual dispatches run everything; the weekly run checks Testing.
+        scenario: >-
+          ${{
+            (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_type == 'tag'))
+            && fromJSON('["trixie", "testing", "minimal", "remote-clamav"]')
+            || (github.event_name == 'schedule' && fromJSON('["testing"]'))
+            || fromJSON('["minimal"]')
+          }}
     steps:
       - uses: actions/checkout@v7
 

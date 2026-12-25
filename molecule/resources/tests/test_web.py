@@ -9,15 +9,9 @@ import xml.dom.minidom
 
 import pytest
 
-from conftest import apple_profile, without_nginx, without_roundcube
+from conftest import apple_profile, without_roundcube
 
 testinfra_hosts = ["mail"]
-
-
-@pytest.fixture(autouse=True)
-def needs_nginx(sovtest_vars):
-    if without_nginx(sovtest_vars):
-        pytest.skip("nginx is disabled in this scenario")
 
 
 @pytest.fixture(scope="module")
