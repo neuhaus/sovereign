@@ -95,6 +95,19 @@ def sandbox_props(host, unit, names):
     return shown
 
 
+def without_roundcube(sovtest_vars):
+    """Whether the scenario leaves out the roundcube role (sovtest_without_roundcube).
+
+    Debian Testing has no Roundcube packages at times; see docs/STATUS.md.
+    """
+    return bool(sovtest_vars.get("sovtest_without_roundcube", False))
+
+
+def skip_without_roundcube(sovtest_vars):
+    if without_roundcube(sovtest_vars):
+        pytest.skip("roundcube role left out: no Roundcube packages in this release (docs/STATUS.md)")
+
+
 @pytest.fixture(scope="module")
 def ansible_var(host):
     """Return a fully templated inventory variable of the instance under test."""
@@ -153,7 +166,7 @@ def mail_client(instance):
 FACT_CACHE = tempfile.mkdtemp(prefix="sovtest-facts-")
 
 
-def run_playbook(host, playbook, variables, extra_inventory=None, limit=None, expect_failure=False):
+def run_playbook(host, playbook, variables, extra_inventory=None, limit=None, skip_tags=None, expect_failure=False):
     """Run a playbook with the scenario's inventory.
 
     Returns the changed count of the last host, or the output if it must fail.
@@ -164,6 +177,8 @@ def run_playbook(host, playbook, variables, extra_inventory=None, limit=None, ex
         command += ["-i", str(extra_inventory)]
     if limit:
         command += ["--limit", limit]
+    if skip_tags:
+        command += ["--skip-tags", skip_tags]
     with tempfile.NamedTemporaryFile("w", suffix=".json") as extra_vars:
         json.dump(variables, extra_vars)
         extra_vars.flush()

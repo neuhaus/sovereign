@@ -1,9 +1,10 @@
 """Memory under concurrent load (Phase 5.5, step 4).
 
-IMAP logins, webmail logins (PHP), submissions (Rspamd), full-text indexing
-and a backup at the same time, with MemAvailable sampled four times a second
-for its minimum and systemd's MemoryPeak per service. Only in a VM: in a
-container /proc/meminfo does not describe the instance's own memory.
+IMAP logins, webmail logins (PHP, when Roundcube is installed), submissions
+(Rspamd), full-text indexing and a backup at the same time, with MemAvailable
+sampled four times a second for its minimum and systemd's MemoryPeak per
+service. Only in a VM: in a container /proc/meminfo does not describe the
+instance's own memory.
 
 The figures go to /var/tmp/sovtest-load-report.txt on the mail instance.
 """
@@ -12,7 +13,7 @@ import time
 
 import pytest
 
-from conftest import mail_client
+from conftest import mail_client, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -40,6 +41,7 @@ def load(host, peer, sovtest_vars):
     domain = sovtest_vars["sovtest_domain"]
     ip = sovtest_vars["sovtest_ips"]["mail"]
     alice, bob = "alice@" + domain, "bob@" + domain
+    roundcube = not without_roundcube(sovtest_vars)
 
     # Mail to index: words that differ per message, so the index has work.
     host.check_output(
@@ -69,15 +71,22 @@ def load(host, peer, sovtest_vars):
     dns = peer("dns")
     mail_client(dns)  # copies mailclient.py there
     started = time.time()
-    dns.check_output(
+    clients = (
         "cd /tmp && ("
         " for w in $(seq 20); do (for i in $(seq 10); do python3 mailclient.py imap-login %s 993 %s %s >/dev/null; done) & done;"
-        " for w in $(seq 8); do (for i in $(seq 5); do python3 mailclient.py web-login %s mail.%s %s %s >/dev/null; done) & done;"
+    )
+    client_args = [ip, alice, ALICE]
+    if roundcube:
+        clients += " for w in $(seq 8); do (for i in $(seq 5); do python3 mailclient.py web-login %s mail.%s %s %s >/dev/null; done) & done;"
+        client_args += [ip, domain, bob, BOB]
+    clients += (
         " for w in $(seq 5); do (for i in $(seq 2); do python3 mailclient.py submit %s %s %s %s %s load-$w-$i >/dev/null; done) & done;"
-        " wait)",
-        ip, alice, ALICE,
-        ip, domain, bob, BOB,
-        ip, bob, BOB, bob, alice,
+        " wait)"
+    )
+    client_args += [ip, bob, BOB, bob, alice]
+    dns.check_output(
+        clients,
+        *client_args,
     )
     clients_seconds = time.time() - started
 
@@ -108,8 +117,8 @@ def load(host, peer, sovtest_vars):
         "index_ok": index_done and host.run("systemctl show -p Result --value sovtest-index.service").stdout.strip() == "success",
     }
     lines = [
-        "Memory under load (%d messages indexed, 200 IMAP logins, 40 webmail logins, 10 submissions, a backup)"
-        % MESSAGES,
+        "Memory under load (%d messages indexed, 200 IMAP logins%s, 10 submissions, a backup)"
+        % (MESSAGES, ", 40 webmail logins" if roundcube else ""),
         "MemTotal:              %6d MiB" % (total // 1024),
         "Lowest MemAvailable:   %6d MiB (%.0f%%), %d samples" % (min(samples) // 1024, 100 * min(samples) / total, len(samples)),
         "Swap used afterwards:  %6s KiB" % swap_used,

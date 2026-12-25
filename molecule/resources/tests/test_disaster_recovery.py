@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client, run_playbook
+from conftest import mail_client, run_playbook, skip_without_roundcube, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -37,6 +37,8 @@ def recovered(host, peer, sovtest_vars):
         extra_inventory.write_text("[mailservers]\nrecovery\n")
         run_playbook(host, TESTS / "disaster_recovery.yml", {"sovtest_recovery_dir": workdir}, extra_inventory=extra_inventory)
         site_args = {"extra_inventory": extra_inventory, "limit": "recovery"}
+        if without_roundcube(sovtest_vars):
+            site_args["skip_tags"] = "roundcube"
         run_playbook(host, SITE, {}, **site_args)
         run_playbook(host, TESTS / "disaster_recovery_finish.yml", {}, **site_args)
         # A second run of the playbook must not undo or change anything.
@@ -103,7 +105,8 @@ def test_imap_login_from_another_host(peer, recovered):
     assert client("imap-count", recovered["ip"], recovered["bob"], BOB, recovered["subject"])["count"] == 1
 
 
-def test_webmail_works_with_the_restored_database(peer, recovered):
+def test_webmail_works_with_the_restored_database(peer, recovered, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     client = mail_client(peer("dns"))
     assert client("web-login", recovered["ip"], "mail." + recovered["domain"], recovered["bob"], BOB)["ok"]
 

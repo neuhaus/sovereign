@@ -6,6 +6,8 @@ import uuid
 
 import pytest
 
+from conftest import without_roundcube
+
 testinfra_hosts = ["mail"]
 
 ENV = "set -a; . /etc/restic/env; set +a; "
@@ -59,7 +61,9 @@ def test_timers_enabled(host, timer):
         "/etc/postsrsd.secret",
     ],
 )
-def test_snapshot_contains(backup, path):
+def test_snapshot_contains(backup, sovtest_vars, path):
+    if path == "/var/backups/sovereign/roundcube.sqlite" and without_roundcube(sovtest_vars):
+        pytest.skip("Roundcube is absent from this release, so there is no database to back up")
     assert path in backup
 
 

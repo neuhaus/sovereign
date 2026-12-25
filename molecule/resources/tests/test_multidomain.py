@@ -12,7 +12,7 @@ import xml.dom.minidom
 
 import pytest
 
-from conftest import apple_profile, mail_client, run_playbook
+from conftest import apple_profile, mail_client, run_playbook, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -225,7 +225,8 @@ def test_autodiscover_for_the_second_domain(host, ctx):
 # --- Webmail and calendars ------------------------------------------------------------
 
 
-def test_webmail_login_on_the_second_domain(client, ctx):
+def test_webmail_login_on_the_second_domain(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     assert client("web-login", ctx["ip"], ctx["web"], ctx["alice2"], ALICE2)["ok"]
     assert not client("web-login", ctx["ip"], ctx["web"], ctx["alice2"], ALICE)["ok"]
 

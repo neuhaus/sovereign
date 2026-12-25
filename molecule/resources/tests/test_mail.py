@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from conftest import mail_client, run_playbook, sandbox_props
+from conftest import mail_client, run_playbook, sandbox_props, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -65,7 +65,9 @@ def test_pebble_issuance_root_trusted(host):
 # Sandboxing of the services that handle untrusted input (rspamd, PHP-FPM).
 # That they still work is covered by the mail flow, spam and webmail tests.
 @pytest.mark.parametrize("unit", ["rspamd.service", "php*-fpm.service", "postfix.service", "nginx.service", "dovecot.service", "radicale.service", "postsrsd.service", "fail2ban.service", "clamav-daemon.service", "clamav-freshclam.service"])
-def test_service_sandboxed(host, unit):
+def test_service_sandboxed(host, sovtest_vars, unit):
+    if unit.startswith("php") and without_roundcube(sovtest_vars):
+        pytest.skip("Roundcube and its PHP-FPM pool are absent from this release")
     name = host.check_output("systemctl list-units --type=service --all --no-legend --plain %s | cut -d' ' -f1", unit).split()[0]
     expected = {
         "ProtectSystem": "strict",
@@ -79,9 +81,11 @@ def test_service_sandboxed(host, unit):
     assert props == {k: v for k, v in expected.items() if k in props}, props
 
 
-def test_php_fpm_capabilities(host):
+def test_php_fpm_capabilities(host, sovtest_vars):
     # Only what the master needs to switch to the pool users and hand the
     # socket to nginx; no CAP_DAC_OVERRIDE (/run/php is handed to root).
+    if without_roundcube(sovtest_vars):
+        pytest.skip("Roundcube and its PHP-FPM pool are absent from this release")
     name = host.check_output("systemctl list-units --type=service --all --no-legend --plain 'php*-fpm.service' | cut -d' ' -f1").split()[0]
     caps = host.check_output("systemctl show -p CapabilityBoundingSet --value %s", name).split()
     assert sorted(caps) == ["cap_chown", "cap_kill", "cap_setgid", "cap_setuid"], caps
@@ -126,6 +130,8 @@ def test_service_cannot_see_secrets(host, sovtest_vars, unit):
     # Inside the service's mount namespace each path is either gone (the
     # empty /var) or an empty node with mode 0, so even its root master sees
     # nothing there.
+    if unit.startswith("php") and without_roundcube(sovtest_vars):
+        pytest.skip("Roundcube and its PHP-FPM pool are absent from this release")
     pid = host.check_output("systemctl show -p MainPID --value %s", service_name(host, unit))
     checked = []
     for path in [p for p in SECRETS if p not in NEEDED.get(unit, [])] + OTHER_SERVICE[unit]:
@@ -222,9 +228,11 @@ def test_nginx_capabilities(host):
     ), caps
 
 
-def test_nginx_sees_the_webmail_after_a_fresh_install(host):
+def test_nginx_sees_the_webmail_after_a_fresh_install(host, sovtest_vars):
     # The sandbox mounts /var/lib/roundcube only if it existed when nginx
     # started; the Roundcube role restarts nginx after installing it.
+    if without_roundcube(sovtest_vars):
+        pytest.skip("Roundcube is absent from this release")
     pid = host.check_output("systemctl show -p MainPID --value nginx.service")
     assert host.run("nsenter -t %s -m -- test -f /var/lib/roundcube/public_html/index.php", pid).rc == 0
 
@@ -287,7 +295,9 @@ def connects(host, user, port, address="127.0.0.1"):
         (11334, ["root", "vmail", "_rspamd"], ["nobody", "roundcube", "www-data", "radicale"]),
     ],
 )
-def test_only_their_users_reach_loopback_ports(host, port, allowed, refused):
+def test_only_their_users_reach_loopback_ports(host, sovtest_vars, port, allowed, refused):
+    if without_roundcube(sovtest_vars):
+        refused = [user for user in refused if user != "roundcube"]
     assert {u: connects(host, u, port) for u in allowed} == {u: True for u in allowed}
     assert {u: connects(host, u, port) for u in refused} == {u: False for u in refused}
 

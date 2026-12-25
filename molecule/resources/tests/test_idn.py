@@ -13,7 +13,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client
+from conftest import mail_client, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -116,7 +116,8 @@ def test_dav_login_in_unicode_is_the_same_user(client, ctx):
         assert result["status"] == 207, (login, result)
 
 
-def test_webmail_login_in_unicode(client, ctx):
+def test_webmail_login_in_unicode(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     assert client("web-login", ctx["ip"], ctx["web"], ctx["user_unicode"], PASSWORD)["ok"]
 
 

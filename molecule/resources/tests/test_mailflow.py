@@ -12,7 +12,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client
+from conftest import mail_client, skip_without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -696,8 +696,9 @@ def test_service_uses_its_own_file_and_debians_stays_untouched(host, unit, packa
     assert host.run("dpkg --verify %s", package).stdout == ""
 
 
-def test_roundcube_plugin_conffiles_untouched(host):
+def test_roundcube_plugin_conffiles_untouched(host, sovtest_vars):
     # The plugin settings are in Roundcube's main configuration.
+    skip_without_roundcube(sovtest_vars)
     assert host.run("dpkg --verify roundcube-plugins").stdout == ""
     assert "'sovereign'" in host.check_output("grep password_driver /etc/roundcube/config.inc.php")
 

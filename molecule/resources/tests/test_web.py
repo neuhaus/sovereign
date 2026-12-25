@@ -9,7 +9,7 @@ import xml.dom.minidom
 
 import pytest
 
-from conftest import apple_profile
+from conftest import apple_profile, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -130,12 +130,16 @@ def test_static_sites_send_strict_headers(host, domain, prefix, path):
     assert sent.get("strict-transport-security") == ["max-age=63072000"], sent
 
 
-def all_hosts(ansible_var, a_labels):
-    return a_labels(ansible_var("certbot_domains"))
+def all_hosts(ansible_var, a_labels, sovtest_vars):
+    hosts = a_labels(ansible_var("certbot_domains"))
+    if without_roundcube(sovtest_vars):
+        # Without the roundcube role nginx has no HTTPS site for the webmail host.
+        hosts = [name for name in hosts if name != "mail." + sovtest_vars["sovtest_domain"]]
+    return hosts
 
 
-def test_security_txt_on_every_host(host, ansible_var, a_labels):
-    hosts = all_hosts(ansible_var, a_labels)
+def test_security_txt_on_every_host(host, ansible_var, a_labels, sovtest_vars):
+    hosts = all_hosts(ansible_var, a_labels, sovtest_vars)
     domain = ansible_var("mail_domains")[0]
     for name in hosts:
         # No basic auth: also the webmail serves it without a login.
@@ -148,16 +152,17 @@ def test_security_txt_on_every_host(host, ansible_var, a_labels):
         }, text
 
 
-def test_security_txt_expires_within_a_year(host, ansible_var):
-    text = https(host, ansible_var("certbot_domains")[0], "/.well-known/security.txt")
+def test_security_txt_expires_within_a_year(host, ansible_var, a_labels, sovtest_vars):
+    hosts = all_hosts(ansible_var, a_labels, sovtest_vars)
+    text = https(host, hosts[0], "/.well-known/security.txt")
     expires = next(line.split(":", 1)[1].strip() for line in text.splitlines() if line.startswith("Expires:"))
     left = int(host.check_output("echo $(( $(date -d %s +%%s) - $(date +%%s) ))", expires))
     # RFC 9116: less than a year; one year from the start of this month.
     assert 300 * 86400 < left <= 366 * 86400, expires
 
 
-def test_robots_txt_disallows_everything(host, ansible_var, a_labels):
-    for name in all_hosts(ansible_var, a_labels):
+def test_robots_txt_disallows_everything(host, ansible_var, a_labels, sovtest_vars):
+    for name in all_hosts(ansible_var, a_labels, sovtest_vars):
         assert https(host, name, "/robots.txt").splitlines() == ["User-agent: *", "Disallow: /"], name
 
 

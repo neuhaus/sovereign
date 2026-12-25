@@ -2,7 +2,7 @@
 
 import pathlib
 
-from conftest import run_playbook
+from conftest import run_playbook, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -83,12 +83,13 @@ def test_schema_version(host):
     assert query(host, "PRAGMA user_version") == ["3"]
 
 
-def test_only_the_password_service_writes_the_database(host):
+def test_only_the_password_service_writes_the_database(host, sovtest_vars):
     assert host.run("runuser -u www-data -- test -r %s", DB).rc != 0
     assert host.run("runuser -u www-data -- test -w %s", DB).rc != 0
-    # Roundcube changes passwords through the service, without database access.
-    assert host.run("runuser -u roundcube -- test -r %s", DB).rc != 0
-    assert "maildb" not in host.check_output("id -nG roundcube").split()
+    if not without_roundcube(sovtest_vars):
+        # Roundcube changes passwords through the service, without database access.
+        assert host.run("runuser -u roundcube -- test -r %s", DB).rc != 0
+        assert "maildb" not in host.check_output("id -nG roundcube").split()
     assert host.run("runuser -u maildb-passwd -- test -w %s", DB).rc == 0
     assert host.run("runuser -u maildb-passwd -- test -w /var/lib/sovereign").rc != 0
     assert host.run("runuser -u dovecot -- test -w %s", DB).rc != 0

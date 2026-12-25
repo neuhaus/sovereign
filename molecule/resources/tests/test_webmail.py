@@ -10,7 +10,7 @@ import uuid
 
 import pytest
 
-from conftest import mail_client
+from conftest import mail_client, skip_without_roundcube, without_roundcube
 
 testinfra_hosts = ["mail"]
 
@@ -58,13 +58,15 @@ def wait_for(check, seconds=30):
 # --- Roundcube ---------------------------------------------------------------
 
 
-def test_login_page_with_elastic_and_all_assets(client, ctx):
+def test_login_page_with_elastic_and_all_assets(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     result = client("web-assets", ctx["ip"], ctx["web"])
     assert result["status"] == 200 and result["elastic"], result
     assert result["assets"] > 0 and not result["failed"], result
 
 
-def test_certificate_verified_on_webmail(host, ctx):
+def test_certificate_verified_on_webmail(host, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     code = host.check_output("curl -fsS -o /dev/null -w '%%{http_code}' -u %s --resolve %s:443:127.0.0.1 https://%s/", WEBMAIL_AUTH, ctx["web"], ctx["web"])
     assert code == "200"
 
@@ -81,7 +83,10 @@ def test_certificate_verified_on_webmail(host, ctx):
         ("dav", False, "/"),
     ],
 )
-def test_hsts_header(host, ctx, site, auth, path):
+def test_hsts_header(host, ctx, sovtest_vars, site, auth, path):
+    if site == "web":
+        # The webmail host has no HTTPS site while Roundcube is absent.
+        skip_without_roundcube(sovtest_vars)
     vhost = ctx[site]
     # An empty argument would reach curl as '' and be rejected.
     login = ("-u " + WEBMAIL_AUTH + " ") if auth else ""
@@ -107,8 +112,9 @@ def webmail_headers(host, ctx, extra=""):
     return sent
 
 
-def test_webmail_csp_enforced(host, ctx):
+def test_webmail_csp_enforced(host, ctx, sovtest_vars):
     # Enforced (roundcube_csp_enforce); violations are reported as well.
+    skip_without_roundcube(sovtest_vars)
     sent = webmail_headers(host, ctx)
     assert "content-security-policy-report-only" not in sent, sent
     [policy] = sent["content-security-policy"]
@@ -126,17 +132,20 @@ def test_webmail_csp_enforced(host, ctx):
         ("referrer-policy", "same-origin"),
     ],
 )
-def test_webmail_security_headers(host, ctx, header, value):
+def test_webmail_security_headers(host, ctx, sovtest_vars, header, value):
+    skip_without_roundcube(sovtest_vars)
     assert webmail_headers(host, ctx).get(header) == [value]
 
 
-def test_webmail_permissions_policy(host, ctx):
+def test_webmail_permissions_policy(host, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     [policy] = webmail_headers(host, ctx)["permissions-policy"]
     for feature in ("camera=()", "microphone=()", "geolocation=()"):
         assert feature in policy, policy
 
 
-def test_csp_reports_are_logged_without_basic_auth(host, ctx):
+def test_csp_reports_are_logged_without_basic_auth(host, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     marker = "sovtest-csp-%s" % uuid.uuid4().hex[:8]
     report = json.dumps({"csp-report": {"document-uri": "https://%s/" % ctx["web"], "violated-directive": marker}})
     code = host.check_output(
@@ -148,7 +157,8 @@ def test_csp_reports_are_logged_without_basic_auth(host, ctx):
     assert wait_for(lambda: marker in host.run("journalctl -t nginx_csp --since -2min --no-pager -o cat").stdout)
 
 
-def test_csp_report_endpoint_accepts_only_post(host, ctx):
+def test_csp_report_endpoint_accepts_only_post(host, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     code = host.check_output(
         "curl -s -o /dev/null -w '%%{http_code}' --resolve %s:443:127.0.0.1 https://%s/csp-report", ctx["web"], ctx["web"]
     )
@@ -159,7 +169,9 @@ def test_csp_report_endpoint_accepts_only_post(host, ctx):
 # Access-Control-Allow-Origin would let any page read the webmail as the user.
 @pytest.mark.parametrize("site", ["web", "dav", "mta-sts", "autoconfig"])
 @pytest.mark.parametrize("method", ["GET", "OPTIONS"])
-def test_no_cors_headers(host, ctx, site, method):
+def test_no_cors_headers(host, ctx, sovtest_vars, site, method):
+    if site == "web":
+        skip_without_roundcube(sovtest_vars)
     name = ctx[site] if site in ctx else "%s.%s" % (site, ctx["domain"])
     login = ("-u " + WEBMAIL_AUTH + " ") if site == "web" else ""
     raw = host.check_output(
@@ -171,19 +183,22 @@ def test_no_cors_headers(host, ctx, site, method):
 
 
 @pytest.mark.parametrize("path", ["/", "/index.php", "/?_task=login", "/skins/elastic/styles/styles.min.css", "/no-such-file"])
-def test_nothing_reachable_without_basic_auth(client, ctx, path):
+def test_nothing_reachable_without_basic_auth(client, ctx, sovtest_vars, path):
+    skip_without_roundcube(sovtest_vars)
     result = client("web-basic", ctx["ip"], ctx["web"], path)
     assert result["status"] == 401 and not result["roundcube"], result
     result = client("web-basic", ctx["ip"], ctx["web"], path, "webmail", "wrong-password")
     assert result["status"] == 401 and not result["roundcube"], result
 
 
-def test_basic_auth_password_not_passed_to_php(host):
+def test_basic_auth_password_not_passed_to_php(host, sovtest_vars):
     # A compromised Roundcube must not be able to collect these credentials.
+    skip_without_roundcube(sovtest_vars)
     assert 'fastcgi_param HTTP_AUTHORIZATION "";' in host.check_output("nginx -T 2>/dev/null")
 
 
-def test_basic_auth_file_permissions(host):
+def test_basic_auth_file_permissions(host, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     htpasswd = host.file("/etc/nginx/roundcube.htpasswd")
     assert (htpasswd.user, htpasswd.group, htpasswd.mode) == ("root", "www-data", 0o640)
     assert htpasswd.content_string.startswith("webmail:$6$")
@@ -193,7 +208,8 @@ def test_basic_auth_file_permissions(host):
     "path",
     ["/config/config.inc.php", "/plugins/password/config.inc.php", "/plugins/password/drivers/sovereign.php", "/.htaccess", "/program/lib/Roundcube/rcube.php", "/SQL/sqlite.initial.sql", "/logs/errors.log", "/installer/"],
 )
-def test_internal_files_not_served(host, ctx, path):
+def test_internal_files_not_served(host, ctx, sovtest_vars, path):
+    skip_without_roundcube(sovtest_vars)
     code = host.check_output("curl -s -o /dev/null -w '%%{http_code}' -u %s --resolve %s:443:127.0.0.1 https://%s%s", WEBMAIL_AUTH, ctx["web"], ctx["web"], path)
     assert code in ("403", "404"), path
 
@@ -209,7 +225,7 @@ SCANNER_PATHS = [
 
 
 @pytest.mark.parametrize("path", SCANNER_PATHS)
-def test_scanner_paths_reveal_nothing(host, ctx, path):
+def test_scanner_paths_reveal_nothing(host, ctx, sovtest_vars, path):
     def code(name, login=""):
         return host.check_output(
             "curl -s --path-as-is -o /dev/null -w '%%{http_code}' " + login + " --resolve %s:443:127.0.0.1 https://%s%s",
@@ -218,21 +234,24 @@ def test_scanner_paths_reveal_nothing(host, ctx, path):
 
     d = ctx["domain"]
     answers = {
-        ctx["web"]: code(ctx["web"]),
         ctx["dav"]: code(ctx["dav"]),
         "mta-sts." + d: code("mta-sts." + d),
         "autoconfig." + d: code("autoconfig." + d),
         "autodiscover." + d: code("autodiscover." + d),
-        "webmail with login": code(ctx["web"], "-u " + WEBMAIL_AUTH),
         "CalDAV with login": code(ctx["dav"], "-u '%s:%s'" % (ctx["alice"], ALICE)),
         "port 80": host.check_output("curl -s --path-as-is -o /dev/null -w '%%{http_code}' http://127.0.0.1%s", path),
     }
     expected = {
-        ctx["web"]: {"401"}, ctx["dav"]: {"401"},
+        ctx["dav"]: {"401"},
         "mta-sts." + d: {"404"}, "autoconfig." + d: {"404"}, "autodiscover." + d: {"404"},
-        "webmail with login": {"403", "404"}, "CalDAV with login": {"403", "404"},
+        "CalDAV with login": {"403", "404"},
         "port 80": {"301"},
     }
+    if not without_roundcube(sovtest_vars):
+        answers[ctx["web"]] = code(ctx["web"])
+        answers["webmail with login"] = code(ctx["web"], "-u " + WEBMAIL_AUTH)
+        expected[ctx["web"]] = {"401"}
+        expected["webmail with login"] = {"403", "404"}
     wrong = {name: answer for name, answer in answers.items() if answer not in expected[name]}
     assert not wrong, wrong
 
@@ -243,7 +262,8 @@ def test_only_nginx_serves_http(host):
     assert not [line for line in installed.splitlines() if line.startswith("ii") and "apache2" in line]
 
 
-def test_php_runs_as_its_own_user(host, client, ctx):
+def test_php_runs_as_its_own_user(host, client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     assert host.socket("unix:///run/php/roundcube.sock").is_listening
     # Workers only exist after a request; www-data (nginx) must not run PHP.
     client("web-assets", ctx["ip"], ctx["web"])
@@ -253,30 +273,35 @@ def test_php_runs_as_its_own_user(host, client, ctx):
 
 
 @pytest.mark.parametrize("job", ["roundcube-gc", "roundcube-cleandb"])
-def test_maintenance_job_runs(host, job):
+def test_maintenance_job_runs(host, sovtest_vars, job):
     # Debian's own timers, running as www-data on the database it owns.
+    skip_without_roundcube(sovtest_vars)
     assert host.service(job + ".timer").is_enabled
     host.run("systemctl start %s.service", job)
     result = host.run("systemctl show -p Result --value %s.service", job)
     assert result.stdout.strip() == "success", host.check_output("journalctl -n 30 -u %s.service --no-pager", job)
 
 
-def test_login_with_main_password(client, ctx):
+def test_login_with_main_password(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     assert client("web-login", ctx["ip"], ctx["web"], ctx["alice"], ALICE)["ok"]
 
 
-def test_login_with_wrong_password_refused(client, ctx):
+def test_login_with_wrong_password_refused(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     assert not client("web-login", ctx["ip"], ctx["web"], ctx["alice"], "wrong-password")["ok"]
 
 
-def test_app_password_refused_in_webmail(client, ctx):
+def test_app_password_refused_in_webmail(client, ctx, sovtest_vars):
     # Otherwise an app password would be enough to change the main password.
-    assert not client("web-login", ctx["ip"], ctx["web"], ctx["alice"], ALICE_APP)["ok"]
+    if not without_roundcube(sovtest_vars):
+        assert not client("web-login", ctx["ip"], ctx["web"], ctx["alice"], ALICE_APP)["ok"]
     # It still works for IMAP from elsewhere.
     assert client("imap-login", ctx["ip"], "993", ctx["alice"], ALICE_APP)["ok"]
 
 
-def test_send_through_webmail(client, ctx):
+def test_send_through_webmail(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     subject = "webmail" + uuid.uuid4().hex[:10]
     result = client("web-send", ctx["ip"], ctx["web"], ctx["alice"], ALICE, ctx["bob"], subject)
     assert result["ok"], result
@@ -286,7 +311,8 @@ def test_send_through_webmail(client, ctx):
     assert headers["User-Agent"] == "Roundcube Webmail"
 
 
-def test_filter_settings_reach_managesieve(client, ctx):
+def test_filter_settings_reach_managesieve(client, ctx, sovtest_vars):
+    skip_without_roundcube(sovtest_vars)
     result = client("web-sieve", ctx["ip"], ctx["web"], ctx["alice"], ALICE)
     assert result["ok"], result
 
@@ -302,8 +328,9 @@ def test_managesieve_starttls_and_authentication(host, ctx):
 # --- Password self-service ----------------------------------------------------
 
 
-def test_password_change(host, client, ctx):
+def test_password_change(host, client, ctx, sovtest_vars):
     new = "sovtest-carol-" + uuid.uuid4().hex[:12]
+    skip_without_roundcube(sovtest_vars)
     stored = "SELECT password FROM mailboxes WHERE localpart = 'carol'"
     before = host.check_output("sqlite3 %s %s", DB, stored)
 
@@ -349,9 +376,10 @@ print(s.makefile().readline().strip())
 """
 
 
-def test_password_service_needs_the_current_password(host, ctx):
+def test_password_service_needs_the_current_password(host, ctx, sovtest_vars):
     # What a compromised Roundcube could do: ask for someone else's password
     # to be changed. Without bob's current password nothing changes.
+    skip_without_roundcube(sovtest_vars)
     bob = ctx["carol"].replace("carol@", "bob@")
     stored = "SELECT password FROM mailboxes WHERE localpart = 'bob'"
     before = host.check_output("sqlite3 %s %s", DB, stored)
@@ -398,13 +426,14 @@ def test_radicale_only_on_loopback(host):
     assert not host.socket("tcp://0.0.0.0:5232").is_listening
 
 
-def test_auth_socket_only_for_its_group(host):
+def test_auth_socket_only_for_its_group(host, sovtest_vars):
     socket_file = host.file("/run/dovecot/auth-external")
     assert socket_file.is_socket
     assert (socket_file.group, socket_file.mode) == ("dovecot-auth", 0o660)
     assert "dovecot-auth" in host.user("radicale").groups
-    # Roundcube's PHP user and nginx must not be able to try passwords through it.
-    for user in ("roundcube", "www-data"):
+    # Roundcube's PHP user (when installed) and nginx must not be able to try passwords through it.
+    users = ("www-data",) if without_roundcube(sovtest_vars) else ("roundcube", "www-data")
+    for user in users:
         assert host.run("runuser -u %s -- test -w /run/dovecot/auth-external", user).rc != 0
     assert host.run("runuser -u radicale -- test -w /run/dovecot/auth-external").rc == 0
 
@@ -505,7 +534,9 @@ def test_shared_calendar_for_members_only(client, ctx):
 
 
 @pytest.mark.parametrize("jail", ["nginx-http-auth", "roundcube-auth", "radicale"])
-def test_web_login_jails_active(host, jail):
+def test_web_login_jails_active(host, sovtest_vars, jail):
+    if jail != "radicale":
+        skip_without_roundcube(sovtest_vars)
     assert "Journal matches" in host.check_output("fail2ban-client status %s", jail)
 
 
@@ -520,6 +551,8 @@ def test_web_login_jails_active(host, jail):
     ],
 )
 def test_failed_web_logins_get_banned(host, attacker, sovtest_vars, ctx, jail, allowed, attempt):
+    if jail != "radicale":
+        skip_without_roundcube(sovtest_vars)
     attacker_ip = sovtest_vars["sovtest_ips"]["pebble"]
 
     def banned():
@@ -540,9 +573,10 @@ def test_failed_web_logins_get_banned(host, attacker, sovtest_vars, ctx, jail, a
 MAILDB = "/var/lib/sovereign/maildb/mail.sqlite"
 
 
-def test_roundcube_worker_cannot_read_mail_database(host, client, ctx):
+def test_roundcube_worker_cannot_read_mail_database(host, client, ctx, sovtest_vars):
     # What an attacker in a compromised Roundcube would try: as the pool user,
     # inside PHP-FPM's namespace. Workers exist only after a request.
+    skip_without_roundcube(sovtest_vars)
     client("web-assets", ctx["ip"], ctx["web"])
     pid = host.check_output("pgrep -u roundcube -f 'php-fpm: pool roundcube' | head -1")
     assert host.file(MAILDB).exists

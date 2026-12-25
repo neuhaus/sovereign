@@ -138,6 +138,13 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
 
 ## Open
 
+- **Roundcube is not in Debian Testing:** it was removed on 2026-12-15
+  because updating it would introduce bug #1150492; 1.6.22+dfsg-1 is in
+  unstable only (checked 2026-12-25). The `testing` scenario leaves the
+  roundcube role out (`ANSIBLE_SKIP_TAGS`, `sovtest_without_roundcube`) and
+  skips its webmail tests. restic backs up only `mail.sqlite` there. Remove
+  these settings once `apt-cache policy roundcube-core` on Testing shows a
+  candidate again.
 - **clamav role:** CI passes on both releases. On the pilot server AppArmor
   enforces both profiles with the local additions (reads from home
   directories refused, no DENIED entries otherwise), clamd runs with

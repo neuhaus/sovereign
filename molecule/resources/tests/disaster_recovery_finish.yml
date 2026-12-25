@@ -21,3 +21,4 @@
         owner: www-data
         group: www-data
         mode: "0660"
+      when: not (sovtest_without_roundcube | default(false))
