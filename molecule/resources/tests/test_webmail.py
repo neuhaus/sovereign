@@ -468,6 +468,8 @@ def test_radicale_cleaned_up_when_disabled(host, sovtest_vars):
     ):
         assert not host.file(path).exists, path
     assert host.run("systemctl list-unit-files --no-legend 'radicale*'").stdout.strip() == ""
+    # Applying fail2ban on its own (the SSH-port test) must not restore its jail.
+    assert host.run("fail2ban-client status radicale").rc != 0
 
 
 def test_radicale_only_on_loopback(host, sovtest_vars):

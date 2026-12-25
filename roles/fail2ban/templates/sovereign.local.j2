@@ -12,8 +12,9 @@ findtime = {{ fail2ban_findtime }}
 maxretry = {{ fail2ban_maxretry }}
 ignoreip = {{ (['127.0.0.1/8', '::1'] + fail2ban_ignoreip) | join(' ') }}
 {% for jail, settings in fail2ban_jails | dictsort %}
-{% if (jail not in ['nginx-http-auth', 'roundcube-auth'] or (roundcube_active | default(true) | bool))
-      and (jail != 'radicale' or (radicale_active | default(true) | bool)) %}
+{# Inventory flags, because the role is also applied on its own by tests. #}
+{% if (jail not in ['nginx-http-auth', 'roundcube-auth'] or (roundcube_enabled | default(true) | bool))
+      and (jail != 'radicale' or (radicale_enabled | default(true) | bool)) %}
 
 [{{ jail }}]
 enabled = true
