@@ -9,6 +9,8 @@
       - postfix
       - postfix-lmdb
       - postfix-sqlite
+      # DNS blocklist monitor (also installed by the mta_sts role).
+      - python3-dnspython
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -214,6 +216,29 @@
   ansible.builtin.template:
     src: sovereign-mailqueue.j2
     dest: /usr/local/sbin/sovereign-mailqueue
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Assert valid blocklist monitoring settings
+  ansible.builtin.assert:
+    that:
+      - postfix_blocklist_addresses | length > 0
+      - postfix_blocklist_lists | length > 0
+      - postfix_blocklist_lists | map(attribute='name') | unique | length == postfix_blocklist_lists | length
+      - postfix_blocklist_lists | map(attribute='name') | reject('match', '^[a-z0-9][a-z0-9-]*$') | list | length == 0
+      - postfix_blocklist_lists | map(attribute='zone') | reject('match', '^[a-z0-9.-]+$') | list | length == 0
+    fail_msg: >-
+      Blocklist monitoring needs at least one IPv4 or IPv6 sending address
+      and at least one DNSBL. Set postfix_blocklist_addresses explicitly
+      behind NAT. List names use lowercase letters, digits and hyphens;
+      zones are lowercase DNS names.
+    quiet: true
+
+- name: Install the blocklist check
+  ansible.builtin.template:
+    src: sovereign-blocklist-check.j2
+    dest: /usr/local/sbin/sovereign-blocklist-check
     owner: root
     group: root
     mode: "0755"

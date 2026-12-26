@@ -14,7 +14,7 @@ What you get
 - **Spam and malware:** Rspamd with DKIM, ARC, SPF, DMARC and Bayes learning. ClamAV runs locally, on another host, or not at all; the attachment policy still rejects executables and scripts.
 - **Webmail, calendars and contacts (optional):** Roundcube behind HTTP basic auth, where users can change their password and filters; Radicale with shared calendars and address books. Disabling Roundcube removes PHP too.
 - **Backups (optional):** encrypted offsite Restic backups, with a tested restore.
-- **Operations:** a sandboxed systemd service for everything exposed, nftables, fail2ban, SSH keys only, kernel hardening, validating Unbound, automatic security updates, AIDE integrity checks and Prometheus metrics.
+- **Operations:** a sandboxed systemd service for everything exposed, nftables, fail2ban, SSH keys only, kernel hardening, validating Unbound, automatic security updates, AIDE integrity checks, daily DNS blocklist checks of the sending addresses and Prometheus metrics.
 - **Multiple domains and administration as code:** domains, mailboxes and aliases live in one YAML file. Re-run Ansible as often as you like.
 
 It needs a server with about 3 GB of RAM (2 GB without local ClamAV).

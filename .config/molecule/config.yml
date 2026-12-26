@@ -211,6 +211,14 @@ provisioner:
         # dns acts as the monitoring host; pebble must not reach the exporters.
         monitoring_sources:
           - "{{ sovtest_ips.dns }}"
+        # DNSBL answers come from the mock DNS; tests override addresses and
+        # zones for state transitions without querying public blocklists.
+        postfix_blocklist_addresses:
+          - 192.0.2.66
+          - 2001:db8::66
+        postfix_blocklist_lists:
+          - name: test-rbl
+            zone: rbl.sovereign.test
         # Nothing answers there; the tests check that the setting is applied.
         ntp_servers:
           - "ntp.{{ sovtest_domain }}"

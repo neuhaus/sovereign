@@ -1,0 +1,245 @@
+#!/usr/bin/python3
+# {{ ansible_managed }}
+"""Check this server's sending addresses against DNS blocklists.
+
+An address is clear when the DNSBL returns NXDOMAIN or no A record. It is
+listed only when the answer is in 127.0.0.0/8 but outside the reserved error
+range 127.255.255.0/24 (for example Spamhaus' 127.255.255.254 "query
+refused"). Other answers and DNS failures are errors, never a listing and
+never a confirmed clear.
+
+The JSON state keeps the last confirmed listed/clear result for each address
+and list. Root (the postmaster) gets one mail when addresses become listed or
+stop being listed, and nothing while the result stays the same. Errors leave
+the confirmed state untouched. Metrics go to node_exporter's textfile dir.
+
+For the tests: SOVEREIGN_BLOCKLIST_ADDRESSES (whitespace-separated),
+SOVEREIGN_BLOCKLIST_LISTS (name=zone,...), SOVEREIGN_BLOCKLIST_STATE,
+SOVEREIGN_BLOCKLIST_METRICS and SOVEREIGN_BLOCKLIST_SENDMAIL override the
+rendered settings.
+"""
+
+import ipaddress
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+import dns.exception
+import dns.resolver
+
+ADDRESSES = {{ postfix_blocklist_addresses | to_json }}
+LISTS = {{ postfix_blocklist_lists | to_json }}
+STATE = "{{ postfix_blocklist_state }}"
+METRICS = os.path.join("{{ postfix_blocklist_metrics_dir }}", "sovereign_blocklist.prom")
+SENDMAIL = "/usr/sbin/sendmail"
+CONFIRMED = ("listed", "clear")
+STATES = ("clear", "listed", "error")
+ERROR_NETWORK = ipaddress.IPv4Network("127.255.255.0/24")
+LISTED_NETWORK = ipaddress.IPv4Network("127.0.0.0/8")
+
+
+def settings():
+    """Read optional test overrides."""
+    global STATE, METRICS, SENDMAIL
+    raw_addresses = os.environ.get("SOVEREIGN_BLOCKLIST_ADDRESSES")
+    raw_lists = os.environ.get("SOVEREIGN_BLOCKLIST_LISTS")
+    STATE = os.environ.get("SOVEREIGN_BLOCKLIST_STATE", STATE)
+    METRICS = os.environ.get("SOVEREIGN_BLOCKLIST_METRICS", METRICS)
+    SENDMAIL = os.environ.get("SOVEREIGN_BLOCKLIST_SENDMAIL", SENDMAIL)
+
+    addresses = []
+    for raw in (raw_addresses.replace(",", " ").split() if raw_addresses is not None else ADDRESSES):
+        try:
+            address = ipaddress.ip_address(raw)
+        except ValueError as exc:
+            raise SystemExit("invalid sending address %r: %s" % (raw, exc))
+        if address not in addresses:
+            addresses.append(address)
+    if not addresses:
+        raise SystemExit("no sending addresses configured")
+
+    lists = []
+    if raw_lists is not None:
+        for item in raw_lists.split(","):
+            if not item.strip():
+                continue
+            name, sep, zone = item.partition("=")
+            if not sep or not name.strip() or not zone.strip():
+                raise SystemExit("invalid SOVEREIGN_BLOCKLIST_LISTS entry %r; expected name=zone" % item)
+            lists.append({"name": name.strip(), "zone": zone.strip().rstrip(".").lower()})
+    else:
+        lists = [{"name": item["name"], "zone": item["zone"].rstrip(".").lower()} for item in LISTS]
+    if not lists or len({item["name"] for item in lists}) != len(lists):
+        raise SystemExit("DNSBL names must be non-empty and unique")
+    return addresses, lists
+
+
+def query_name(address, zone):
+    """RFC 5782 IPv4 reversed-octet and IPv6 reversed-nibble DNSBL names."""
+    if address.version == 4:
+        prefix = ".".join(reversed(address.exploded.split(".")))
+    else:
+        prefix = "".join(reversed(address.exploded.replace(":", "")))
+        prefix = ".".join(prefix)
+    return prefix + "." + zone
+
+
+def resolver():
+    r = dns.resolver.Resolver(configure=False)
+    r.nameservers = ["127.0.0.1"]
+    r.lifetime = 10
+    return r
+
+
+def check(r, address, zone):
+    """Return (clear|listed|error, detail)."""
+    try:
+        answer = r.resolve(query_name(address, zone), "A")
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return "clear", ""
+    except dns.resolver.Timeout:
+        return "error", "timeout"
+    except dns.resolver.NoNameservers:
+        return "error", "no nameservers"
+    except dns.exception.DNSException as exc:
+        return "error", exc.__class__.__name__
+
+    codes = []
+    for record in answer:
+        try:
+            ip = ipaddress.IPv4Address(str(record))
+        except ValueError:
+            return "error", "non-IPv4 answer " + str(record)
+        codes.append(ip)
+    listed = [str(ip) for ip in codes if ip in LISTED_NETWORK and ip not in ERROR_NETWORK]
+    if listed:
+        return "listed", ", ".join(listed)
+    if codes:
+        return "error", "unexpected answer " + ", ".join(str(ip) for ip in codes)
+    return "error", "empty answer"
+
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            saved = json.load(f)
+        if not isinstance(saved, dict):
+            raise ValueError("not an object")
+        return {key: value for key, value in saved.items()
+                if isinstance(value, dict) and value.get("state") in CONFIRMED}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        print("Ignoring unreadable blocklist state %s: %s" % (STATE, exc), file=sys.stderr)
+        return {}
+
+
+def write_file(path, content, mode):
+    directory = os.path.dirname(path)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    temporary = path + ".new"
+    with open(temporary, "w") as f:
+        f.write(content)
+    os.chmod(temporary, mode)
+    os.replace(temporary, path)
+
+
+def notify(fqdn, changes):
+    """Mail all changes of this run as one message; True on sendmail success."""
+    newly = [change for change in changes if change["change"] == "listed"]
+    cleared = [change for change in changes if change["change"] == "clear"]
+    lines = ["Blocklist status of sending address(es) on %s changed." % fqdn, ""]
+    if newly:
+        lines += ["Newly listed:", ""]
+        lines += ["  %s is listed in %s (%s): answer %s" % (
+            item["address"], item["name"], item["zone"], item["detail"]) for item in newly]
+        lines += ["", "Receivers may reject or filter mail from this address. Find and fix",
+                  "the cause, then request delisting from the blocklist operator.", ""]
+    if cleared:
+        lines += ["No longer listed:", ""]
+        lines += ["  %s is clear in %s (%s)" % (item["address"], item["name"], item["zone"])
+                  for item in cleared]
+        lines += ["", ""]
+    lines += ["This mail is sent once when the result changes; the check runs daily.",
+              "Details: docs/ADMINISTRATION.md, section Blocklists."]
+    message = ("To: root\nSubject: Blocklist status changed on %s\n\n" % fqdn
+               + "\n".join(lines) + "\n")
+    try:
+        result = subprocess.run([SENDMAIL, "-t"], input=message, text=True)
+    except OSError as exc:
+        print("could not run sendmail: %s" % exc, file=sys.stderr)
+        return False
+    if result.returncode != 0:
+        print("sendmail exited with %d" % result.returncode, file=sys.stderr)
+        return False
+    return True
+
+
+def escape_label(value):
+    return str(value).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def main():
+    addresses, lists = settings()
+    r = resolver()
+    old = load_state()
+    active = set()
+    results = []
+    changes = []
+
+    for address in addresses:
+        for item in lists:
+            name, zone = item["name"], item["zone"]
+            key = "%s|%s" % (address, name)
+            active.add(key)
+            state, detail = check(r, address, zone)
+            results.append({"address": str(address), "name": name, "zone": zone,
+                            "state": state, "detail": detail, "key": key})
+            print("%s %s: %s%s" % (address, name, state, " (%s)" % detail if detail else ""))
+            if state in CONFIRMED:
+                previous = old.get(key, {}).get("state")
+                if state == "listed" and previous != "listed":
+                    changes.append({"change": "listed", "key": key, "address": str(address),
+                                    "name": name, "zone": zone, "detail": detail, "state": state})
+                elif state == "clear" and previous == "listed":
+                    changes.append({"change": "clear", "key": key, "address": str(address),
+                                    "name": name, "zone": zone, "detail": "", "state": state})
+
+    mailed = not changes or notify(socket.getfqdn(), changes)
+    if not mailed:
+        print("blocklist changes were not mailed; keeping the previous confirmed state", file=sys.stderr)
+    failed_changes = {item["key"] for item in changes} if not mailed else set()
+    # Drop removed addresses/lists, keep the old confirmed state for failed
+    # notifications and for errors, and record every other confirmed result.
+    new = {key: value for key, value in old.items() if key in active}
+    for result in results:
+        key = result["key"]
+        if result["state"] not in CONFIRMED or key in failed_changes:
+            continue
+        new[key] = {"state": result["state"], "zone": result["zone"], "detail": result["detail"]}
+    write_file(STATE, json.dumps(new, indent=2, sort_keys=True) + "\n", 0o600)
+
+    lines = [
+        "# HELP sovereign_blocklist_state Result of checking each sending address against a DNS blocklist (1 for the current state).",
+        "# TYPE sovereign_blocklist_state gauge",
+    ]
+    for result in results:
+        for state in STATES:
+            lines.append('sovereign_blocklist_state{address="%s",list="%s",state="%s"} %d' % (
+                escape_label(result["address"]), escape_label(result["name"]), state,
+                int(result["state"] == state)))
+    lines += [
+        "# HELP sovereign_blocklist_check_last_run_timestamp_seconds When the sending addresses were last checked against blocklists.",
+        "# TYPE sovereign_blocklist_check_last_run_timestamp_seconds gauge",
+        "sovereign_blocklist_check_last_run_timestamp_seconds %d" % int(time.time()),
+    ]
+    write_file(METRICS, "\n".join(lines) + "\n", 0o644)
+    return 0 if mailed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

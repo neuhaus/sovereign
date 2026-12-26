@@ -60,6 +60,36 @@ groups:
           summary: "{{ $labels.instance }}: mail queue not measured for 15 minutes"
           description: "sovereign-mailqueue-metrics.timer should run every 5 minutes."
 
+      # --- Sending-address blocklists -------------------------------------
+      - alert: SovereignBlocklistListed
+        expr: sovereign_blocklist_state{state="listed"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: {{ $labels.address }} is listed by {{ $labels.list }}"
+          description: >-
+            Receivers may reject or filter outbound mail from this address. The postmaster
+            was mailed when the listing appeared. Find and fix the cause, then request
+            delisting; journalctl -u sovereign-blocklist-check shows the DNSBL answers.
+
+      - alert: SovereignBlocklistCheckError
+        expr: sovereign_blocklist_state{state="error"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: blocklist {{ $labels.list }} did not answer for {{ $labels.address }}"
+          description: >-
+            The lookup failed or returned an error code such as 127.255.255.254, not a
+            listing. journalctl -u sovereign-blocklist-check; the last confirmed state is kept.
+
+      - alert: SovereignBlocklistCheckNotRun
+        expr: time() - sovereign_blocklist_check_last_run_timestamp_seconds > 2 * 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }}: sending addresses not checked against blocklists for over 2 days"
+          description: "journalctl -u sovereign-blocklist-check; the check runs daily."
+
       # --- Disk -----------------------------------------------------------
       - alert: SovereignDiskSpaceLow
         expr: >-

@@ -30,3 +30,11 @@ ns.acme         IN A    {{ sovtest_ips.mail }}
 _acme-challenge.{{ name }} IN CNAME {{ name }}.acme
 {% endfor %}
 ; The DKIM record is added once Rspamd generates the key.
+; DNS blocklist answers for the blocklist check tests. rbl lists two test
+; addresses (IPv4 and IPv6), error returns the reserved error code, and
+; badanswer returns an address outside 127.0.0.0/8. Other names NXDOMAIN.
+66.2.0.192.rbl IN A 127.0.0.2
+6.6.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.rbl IN A 127.0.0.4
+66.2.0.192.error IN A 127.255.255.254
+6.6.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.error IN A 127.255.255.254
+69.2.0.192.badanswer IN A 198.51.100.1

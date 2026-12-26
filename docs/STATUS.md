@@ -258,24 +258,20 @@ preflight, kernel, logging, openssh, timesyncd, unbound, nftables, nginx, certbo
   the reverse tunnel from a temporary append-only rest-server on the backup
   host also passed, including `restic check` and the backup metrics.
 - **clamd on Testing in a VM:** with clamav 1.4.7 (Testing), kernel 7.3 and
-  AppArmor 5, socket-activated clamd exits at once ("Not listening on any
-  interfaces") and the converge hangs at the signature-age handler. Not
-  AppArmor (same in complain mode), and the socket path is right; CI's
-  Testing containers pass. Debian 13 in a VM is fine. Cause open; the VMs
-  are kept stopped on the lab host for debugging.
+  AppArmor 5, socket-activated clamd exits after loading signatures ("Not
+  listening on any interfaces") and a signature-age handler waiting on
+  clamdscan hangs. Reproduced with clamav 1.4.7+dfsg-3, systemd 262.2-1 and
+  AppArmor 5.0.2 on a fresh Debian Testing VM. systemd passes the listening
+  socket and `sd_listen_fds` returns 1, but `getsockopt(fd 3, SO_TYPE)`
+  returns EACCES while the Debian AppArmor profile is loaded, even in
+  complain mode. Unloading the profile lets clamd start and `clamdscan
+  --version` succeed. CI's Testing containers and Debian 13 in a VM pass;
+  a fix for Testing VMs is still open.
 - **Outbound TLS policy, untested failure cases:** `sovereign-tls-policy`
   answers TEMP for DNS failures and for an unreachable
   postfix-mta-sts-resolver, and the resolver handles expired policies, as
   ROLES.md describes; tests cover mixed MX sets, unusable TLSA records and
   unsigned domains, but none of these three.
-- **Blocklist check (planned):** a daily timer that looks up the server's
-  sending addresses (IPv4 and IPv6) in DNSBLs: Spamhaus ZEN, SpamCop, PSBL,
-  Mailspike, UCEPROTECT level 1 (not 2 and 3: those list the provider's
-  network), list configurable. Own script with dnspython (already installed),
-  not Debian's `rblcheck`: that counts any answer as a listing, also the error
-  codes 127.255.255.x ("query refused"), which gives false alarms. Mail to root
-  only when the result changes; a metric for the node exporter. Test with
-  Spamhaus' test entry 127.0.0.2.
 - **EAI (SMTPUTF8):** mail from UTF-8 addresses with raw UTF-8 headers is
   delivered, read over IMAP with UTF8=ACCEPT, forwarded through postsrsd and
   sent on with a valid DKIM signature (tested on the Debian 13 VM; not yet

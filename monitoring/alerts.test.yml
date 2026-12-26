@@ -252,3 +252,59 @@ tests:
             exp_annotations:
               summary: "mail: virus signatures not checked for over a day"
               description: "journalctl -u sovereign-clamav-metrics; the check runs hourly."
+
+  # Blocklist states alert only for the affected address/list and state.
+  - interval: 1m
+    input_series:
+      - series: 'sovereign_blocklist_state{instance="mail",address="192.0.2.66",list="test-rbl",state="clear"}'
+        values: '1 0x5'
+      - series: 'sovereign_blocklist_state{instance="mail",address="192.0.2.66",list="test-rbl",state="listed"}'
+        values: '0 1x5'
+      - series: 'sovereign_blocklist_state{instance="mail",address="192.0.2.66",list="test-rbl",state="error"}'
+        values: '0x6'
+      - series: 'sovereign_blocklist_state{instance="mail",address="192.0.2.67",list="test-rbl",state="error"}'
+        values: '0 1x5'
+      - series: 'sovereign_blocklist_state{instance="mail",address="192.0.2.67",list="test-rbl",state="listed"}'
+        values: '0x6'
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: SovereignBlocklistListed
+        exp_alerts: []
+      - eval_time: 1m
+        alertname: SovereignBlocklistListed
+        exp_alerts:
+          - exp_labels: {instance: mail, address: 192.0.2.66, list: test-rbl, state: listed, severity: warning}
+            exp_annotations:
+              summary: "mail: 192.0.2.66 is listed by test-rbl"
+              description: >-
+                Receivers may reject or filter outbound mail from this address. The postmaster
+                was mailed when the listing appeared. Find and fix the cause, then request
+                delisting; journalctl -u sovereign-blocklist-check shows the DNSBL answers.
+      - eval_time: 1m
+        alertname: SovereignBlocklistCheckError
+        exp_alerts:
+          - exp_labels: {instance: mail, address: 192.0.2.67, list: test-rbl, state: error, severity: warning}
+            exp_annotations:
+              summary: "mail: blocklist test-rbl did not answer for 192.0.2.67"
+              description: >-
+                The lookup failed or returned an error code such as 127.255.255.254, not a
+                listing. journalctl -u sovereign-blocklist-check; the last confirmed state is kept.
+
+  # A daily blocklist check alerts when no metrics have been written for over 2 days.
+  - interval: 1h
+    input_series:
+      - series: 'sovereign_blocklist_check_last_run_timestamp_seconds{instance="mail"}'
+        values: '0x52'
+      - series: 'sovereign_blocklist_check_last_run_timestamp_seconds{instance="fresh"}'
+        values: '0+3600x52'
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: SovereignBlocklistCheckNotRun
+        exp_alerts: []
+      - eval_time: 51h
+        alertname: SovereignBlocklistCheckNotRun
+        exp_alerts:
+          - exp_labels: {instance: mail, severity: warning}
+            exp_annotations:
+              summary: "mail: sending addresses not checked against blocklists for over 2 days"
+              description: "journalctl -u sovereign-blocklist-check; the check runs daily."

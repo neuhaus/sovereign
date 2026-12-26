@@ -62,6 +62,30 @@ postfix_srs_socket: postsrsd/srs
 # metrics for node_exporter (sovereign_postfix_queue_*).
 postfix_metrics_dir: "{{ node_exporter_textfile_dir | default('/var/lib/prometheus/node-exporter') }}"
 
+# Sending addresses to check against DNS blocklists. These default to the
+# local addresses of the default routes. Behind NAT, set
+# postfix_blocklist_addresses to the public addresses your mail leaves from.
+postfix_blocklist_ipv4: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+postfix_blocklist_ipv6: "{{ ansible_facts['default_ipv6']['address'] | default('') }}"
+postfix_blocklist_addresses: "{{ [postfix_blocklist_ipv4, postfix_blocklist_ipv6] | select | list }}"
+
+# DNSBL name (for logs and metrics) and the zone queried under it. UCEPROTECT
+# levels 2 and 3 list the provider's network, not this server; only level 1
+# belongs here. Some lists do not publish IPv6 answers: NXDOMAIN means clear.
+postfix_blocklist_lists:
+  - name: spamhaus-zen
+    zone: zen.spamhaus.org
+  - name: spamcop
+    zone: bl.spamcop.net
+  - name: psbl
+    zone: psbl.surriel.com
+  - name: mailspike
+    zone: bl.mailspike.net
+  - name: uceprotect-level1
+    zone: dnsbl-1.uceprotect.net
+postfix_blocklist_metrics_dir: "{{ node_exporter_textfile_dir | default('/var/lib/prometheus/node-exporter') }}"
+postfix_blocklist_state: /var/lib/sovereign/blocklist.json
+
 # Picked up by the systemd_timers role.
 postfix_timer_jobs:
   - name: mailqueue-metrics
@@ -69,6 +93,11 @@ postfix_timer_jobs:
     command: /usr/local/sbin/sovereign-mailqueue
     on_calendar: "*:0/5"
     persistent: false
+  - name: blocklist-check
+    description: Check sending addresses against DNS blocklists
+    command: /usr/local/sbin/sovereign-blocklist-check
+    on_calendar: daily
+    randomized_delay: 1h
 
 # Logins (successful or not) per client address and minute on 465 and 587,
 # enforced by Postfix itself before fail2ban has read a log line. Generous

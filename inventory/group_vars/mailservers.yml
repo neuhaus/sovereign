@@ -96,3 +96,6 @@ restic_password: "{{ vault_restic_password }}"
 # --- Monitoring -----------------------------------------------------------------
 # Addresses allowed to scrape ports 9100 and 9900. Empty: both stay closed.
 monitoring_sources: []
+# Daily DNS blocklist checks use the local addresses of the default routes.
+# Behind NAT, list the public addresses mail really leaves from instead:
+# postfix_blocklist_addresses: [203.0.113.10, "2001:db8::10"]

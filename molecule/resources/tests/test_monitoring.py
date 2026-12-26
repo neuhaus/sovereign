@@ -47,6 +47,7 @@ def test_every_metric_in_the_rules_exists(host, sovtest_vars):
         "sovereign-reboot-pending",
         "sovereign-dane-check",
         "sovereign-integrity-check",
+        "sovereign-blocklist-check",
     )
     if backups:
         units += ("sovereign-backup", "sovereign-backup-check")
