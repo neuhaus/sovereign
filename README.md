@@ -3,7 +3,9 @@ Sovereign
 
 Sovereign is a set of [Ansible](https://www.ansible.com/) playbooks that turn a small Debian server into a secure, low-maintenance mail server of your own. Webmail, calendars and contacts are optional extras: run the mail server on its own or enable them.
 
-> **Status:** trixie branch: beta. Rebuilt for Debian 13 "Trixie" and Debian Testing on this branch. Testing happens in containers. Progress: [docs/STATUS.md](docs/STATUS.md).
+> [!NOTE]
+> This trixie branch is currently in beta status. It's been rebuilt for Debian 13 "Trixie" and Debian Testing. 
+> Testing happens in containers and on real hardware. Progress: [docs/STATUS.md](docs/STATUS.md).
 
 What you get
 ------------
